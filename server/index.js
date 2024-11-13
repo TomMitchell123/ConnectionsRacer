@@ -9,19 +9,40 @@ const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
     origin: "http://localhost:3000",
-    methods: ["GET", "POST"]
+    methods: ["GET", "POST"],
+    credentials: true
   }
 });
 
 // Game state
 let activeGames = new Map();
 
-app.use(cors());
+// Store user stats in memory (replace with database in production)
+const userStats = new Map();
+
+app.use(cors({
+  origin: 'http://localhost:3000',
+  methods: ['GET', 'POST'],
+  credentials: true
+}));
 app.use(express.json());
 
 // Socket.IO connection handling
 io.on('connection', (socket) => {
   console.log('New client connected');
+
+  const anonymousId = socket.handshake.query.anonymousId;
+  
+  // Initialize or load user stats
+  if (!userStats.has(anonymousId)) {
+    userStats.set(anonymousId, {
+      bestTime: Infinity,
+      averageTime: 0,
+      gamesPlayed: 0,
+      gamesWon: 0,
+      successRate: 0
+    });
+  }
 
   socket.on('startGame', () => {
     const gameId = socket.id;
@@ -41,6 +62,17 @@ io.on('connection', (socket) => {
         timeElapsed: Date.now() - game.startTime
       });
     }
+  });
+
+  // Handle game completion
+  socket.on('gameComplete', (gameData) => {
+    const stats = userStats.get(anonymousId);
+    // Update stats similar to your localStorage logic
+    const newStats = calculateNewStats(stats, gameData);
+    userStats.set(anonymousId, newStats);
+    
+    // Send updated stats back to client
+    socket.emit('statsUpdate', newStats);
   });
 
   socket.on('disconnect', () => {
