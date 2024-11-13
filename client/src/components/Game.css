@@ -1,0 +1,249 @@
+.game {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  
+  .game h1 {
+    text-align: center;
+    color: #333;
+    margin-bottom: 30px;
+  }
+  
+  .categories {
+    display: grid;
+    gap: 20px;
+  }
+  
+  .category {
+    background-color: #fff;
+    border-radius: 8px;
+    padding: 15px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+  
+  .category.completed {
+    order: -1;
+  }
+  
+  .category h2 {
+    margin: 0;
+    padding: 10px;
+    border-radius: 6px;
+    color: #fff;
+    text-align: center;
+  }
+  
+  .word-box {
+    aspect-ratio: 2;
+    background-color: #e6e6e6;
+    border: 2px solid #d4d4d4;
+    border-radius: 16px;
+    padding: 15px;
+    text-align: center;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 20px;
+    transition: all 0.3s ease;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .word-box:hover {
+    background-color: #d4d4d4;
+  }
+  
+  .word-box.selected {
+    background-color: #ffd700;
+    border-color: #ffc700;
+  }
+  
+  .completed .word-box {
+    cursor: default;
+    color: white;
+    border: none;
+  }
+  
+  .shuffle-button {
+    margin: 10px auto;
+    padding: 8px 24px;
+    background-color: transparent;
+    color: #4a4a4a;
+    border: 1px solid #4a4a4a;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  
+  .shuffle-button:hover {
+    background-color: #357abd;
+  }
+  
+  .away-button {
+    display: block;
+    margin: 10px auto;
+    padding: 8px 16px;
+    background-color: #666;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  
+  .away-button:hover {
+    background-color: #555;
+  }
+  
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+  }
+  
+  .shake {
+    animation: shake 0.5s ease-in-out;
+  }
+  
+  .word-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    padding: 20px;
+    max-width: 650px;
+    margin: 0 auto;
+  }
+  
+  .submit-button {
+    margin: 20px auto 10px;
+    padding: 8px 24px;
+    background-color: #4a4a4a;
+    color: white;
+    border: none;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  
+  .submit-button:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+  }
+  
+  .one-away-message {
+    position: absolute;
+    top: -60px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: #ffffff;
+    color: #000000;
+    padding: 12px 24px;
+    margin: 10px 0;
+    font-weight: 700;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    border: 2px solid #000000;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    opacity: 0;
+    animation: fadeInOut 2s ease-in-out;
+    z-index: 1;
+  }
+  
+  @keyframes fadeInOut {
+    0% { opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  
+  .game-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding: 0 20px;
+  }
+  
+  .new-game-button {
+    padding: 8px 16px;
+    background-color: #4a4a4a;
+    color: white;
+    border: none;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background-color 0.2s;
+  }
+  
+  .new-game-button:hover {
+    background-color: #333333;
+  }
+  
+  .completed-categories {
+    margin: 20px auto 40px;
+    max-width: 500px;
+  }
+  
+  .category.completed {
+    padding: 16px 24px;
+    margin-bottom: 15px;
+    border-radius: 12px;
+  }
+  
+  .category-name {
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: white;
+    font-size: 18px;
+    letter-spacing: 0.5px;
+  }
+  
+  .category-words {
+    color: white;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  
+  .game-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin: 20px auto;
+  }
+  
+  .submit-button {
+    margin: 0;
+  }
+  
+  .shuffle-button {
+    margin: 0;
+  }
+  
+  .playing-area {
+    min-height: 60px;
+    position: relative;
+    margin-top: 80px;
+  }
+  
+  @keyframes gatherAndFloat {
+    0% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-20px);
+    }
+    100% {
+      transform: translateY(-40px);
+      opacity: 0;
+    }
+  }
+  
+  .word-box.selected.correct {
+    animation: gatherAndFloat 0.5s ease-out forwards;
+  }
