@@ -1,4 +1,4 @@
-# <img src="client/public/connectionsracer.png" alt="ConnectionsRacer Logo" width="32" height="32">
+# <img src="client/public/connectionsracer.png" alt="ConnectionsRacer Logo" width="200" height="200">
 
 ## Overview
 
