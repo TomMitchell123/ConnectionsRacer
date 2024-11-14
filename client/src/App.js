@@ -3,6 +3,7 @@ import './theme.css';
 import './App.css';
 import Game from './components/Game';
 import ThemeToggle from './components/ThemeToggle';
+import { BrowserRouter } from 'react-router-dom';
 
 function App() {
   const [isDarkMode, setIsDarkMode] = useState(() => {
@@ -20,10 +21,12 @@ function App() {
   };
 
   return (
-    <div className="App">
-      <ThemeToggle isDark={isDarkMode} onToggle={handleThemeToggle} />
-      <Game />
-    </div>
+    <BrowserRouter basename={process.env.PUBLIC_URL}>
+      <div className="App">
+        <ThemeToggle isDark={isDarkMode} onToggle={handleThemeToggle} />
+        <Game />
+      </div>
+    </BrowserRouter>
   );
 }
 
