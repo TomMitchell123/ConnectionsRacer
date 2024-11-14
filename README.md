@@ -1,18 +1,16 @@
-# Connections Racer
-
-![ConnectionsRacer Logo](path_to_logo_image)
+# ![ConnectionsRacer Logo](client/public/connectionsracer.png)
 
 ## Overview
 
-ConnectionsRacer is an engaging word-based puzzle game that challenges players to swiftly categorize and connect words into their respective groups. Designed to enhance cognitive skills and speed, this game offers an exciting racing experience where every second counts.
+**ConnectionsRacer** is an engaging word-based puzzle game that challenges players to swiftly categorize and connect words into their respective groups. Designed to enhance cognitive skills and speed, this game offers an exciting racing experience where every second counts.
 
 ## Features
 
-- **Interactive Gameplay**: Select and categorize words as quickly as possible.
-- **Dynamic Categories**: Multiple categories with increasing difficulty levels.
-- **Progress Tracking**: Monitor your attempts and improve your performance.
-- **Responsive Design**: Play seamlessly on both desktop and mobile devices.
-- **Local Storage**: Save your progress and continue where you left off.
+- **Interactive Gameplay:** Select and categorize words as quickly as possible.
+- **Dynamic Categories:** Multiple categories with increasing difficulty levels.
+- **Progress Tracking:** Monitor your attempts and improve your performance.
+- **Responsive Design:** Play seamlessly on both desktop and mobile devices.
+- **Local Storage:** Save your progress and continue where you left off.
 
 ## Installation
 
@@ -69,18 +67,18 @@ You have a limited number of attempts. Use them wisely to categorize all words c
 Contributions are welcome! Please follow these steps:
 
 1. **Fork the repository.**
-2. **Create a new branch:**
-    ```bash
-    git checkout -b feature/YourFeature
-    ```
-3. **Commit your changes:**
-    ```bash
-    git commit -m 'Add some feature'
-    ```
-4. **Push to the branch:**
-    ```bash
-    git push origin feature/YourFeature
-    ```
+2. **Create a new branch:**  
+   ```bash
+   git checkout -b feature/YourFeature
+   ```
+3. **Commit your changes:**  
+   ```bash
+   git commit -m 'Add some feature'
+   ```
+4. **Push to the branch:**  
+   ```bash
+   git push origin feature/YourFeature
+   ```
 5. **Open a pull request.**
 
 ## License
