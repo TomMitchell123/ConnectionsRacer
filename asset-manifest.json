@@ -1,0 +1,15 @@
+{
+  "files": {
+    "main.css": "/ConnectionsRacer/static/css/main.28e2e485.css",
+    "main.js": "/ConnectionsRacer/static/js/main.748a04ed.js",
+    "static/js/453.419a5d54.chunk.js": "/ConnectionsRacer/static/js/453.419a5d54.chunk.js",
+    "index.html": "/ConnectionsRacer/index.html",
+    "main.28e2e485.css.map": "/ConnectionsRacer/static/css/main.28e2e485.css.map",
+    "main.748a04ed.js.map": "/ConnectionsRacer/static/js/main.748a04ed.js.map",
+    "453.419a5d54.chunk.js.map": "/ConnectionsRacer/static/js/453.419a5d54.chunk.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.28e2e485.css",
+    "static/js/main.748a04ed.js"
+  ]
+}
