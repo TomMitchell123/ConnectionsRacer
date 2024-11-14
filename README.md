@@ -1,4 +1,4 @@
-# ![ConnectionsRacer Logo](client/public/connectionsracer.png)
+# <img src="client/public/connectionsracer.png" alt="ConnectionsRacer Logo" width="32" height="32">
 
 ## Overview
 
