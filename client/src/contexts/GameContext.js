@@ -251,16 +251,27 @@ export const GameProvider = ({ children }) => {
       
       // Create a promise that resolves when the server confirms the leave
       return new Promise((resolve) => {
-        // Clear the game state immediately on the client side
-        // This ensures the "Return to Game" banner disappears right away
-        setCurrentGameWithStorage(null);
+        // Set up a one-time listener for leave confirmation
+        const handleLeaveConfirm = (data) => {
+          console.log('Leave room confirmed by server:', data);
+          // Clear the game state after server confirmation
+          setCurrentGameWithStorage(null);
+          resolve(true);
+        };
+        
+        // Listen for confirmation (once)
+        socket.once('leave_confirmed', handleLeaveConfirm);
+        
+        // Set a timeout in case server doesn't respond
+        const timeoutId = setTimeout(() => {
+          console.log('Leave room confirmation timed out, clearing state anyway');
+          socket.off('leave_confirmed', handleLeaveConfirm);
+          setCurrentGameWithStorage(null);
+          resolve(true);
+        }, .5000); // 2 second timeout
         
         // Send the leave request to the server
         socket.emit('leave_room', { roomId: currentGame.roomId });
-        
-        // Resolve the promise immediately
-        // We've already cleared the client state, so we don't need to wait for server confirmation
-        resolve(true);
       });
     } else {
       setCurrentGameWithStorage(null);
