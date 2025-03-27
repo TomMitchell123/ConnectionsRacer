@@ -1,0 +1,137 @@
+.game-results {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 2rem;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+}
+
+.game-results h2 {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.result-item {
+  display: flex;
+  align-items: center;
+  padding: 1rem;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.result-item.winner {
+  background-color: #fef9e7;
+  border: 2px solid #f1c40f;
+}
+
+.result-position {
+  font-size: 1.5rem;
+  font-weight: bold;
+  width: 40px;
+  text-align: center;
+}
+
+.result-player {
+  flex: 1;
+  font-weight: bold;
+}
+
+.result-stats {
+  display: flex;
+  gap: 1rem;
+}
+
+.play-again-button {
+  display: block;
+  width: 100%;
+  padding: 1rem;
+  background-color: #3498db;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  text-align: center;
+}
+
+.play-again-button:hover {
+  background-color: #2980b9;
+}
+
+.result-header {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 10px;
+}
+
+.expand-icon {
+  margin-left: auto;
+  font-size: 12px;
+  color: #666;
+}
+
+.submission-history {
+  background-color: #f8f8f8;
+  padding: 10px;
+  margin-top: 5px;
+  border-radius: 4px;
+}
+
+.submission-history h4 {
+  margin-top: 0;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: #555;
+}
+
+.submission-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.submission-item {
+  display: flex;
+  padding: 5px;
+  border-bottom: 1px solid #eee;
+  font-size: 0.9rem;
+}
+
+.submission-item:last-child {
+  border-bottom: none;
+}
+
+.submission-time {
+  width: 80px;
+  font-family: monospace;
+}
+
+.submission-words {
+  flex: 1;
+  margin: 0 10px;
+}
+
+.submission-result {
+  width: 120px;
+  text-align: right;
+}
+
+.submission-item.correct {
+  color: #2c7;
+}
+
+.submission-item.incorrect {
+  color: #e55;
+} 

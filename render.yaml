@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: connectionsracer-server
+    env: node
+    rootDir: server
+    buildCommand: npm install -g pnpm && pnpm install
+    startCommand: pnpm start
+    envVars:
+      - key: MONGO_URI
+        value: mongodb+srv://tommit2265:zKX9wkSEd5Kzmcsd@usercluster.xquhd.mongodb.net/?retryWrites=true&w=majority&appName=UserCluster
+      - key: PORT
+        value: 5001
+      - key: JWT_SECRET
+        value: FH3Bt2ac97qXJzNHKy6i222kG8JIiTSOtZ2kHo9EYM
+      - key: CLIENT_URL
+        value: https://www.connectionracer.com
+  - type: web
+    name: connectionsracer-client
+    env: static
+    rootDir: client/build
+    buildCommand: npm install -g pnpm && pnpm install && pnpm build
+    startCommand: n/a
+    envVars:
+      - key: REACT_APP_SERVER_URL
+        value: https://www.connectionracer.com

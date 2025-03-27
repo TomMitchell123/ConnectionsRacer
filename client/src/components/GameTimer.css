@@ -1,0 +1,19 @@
+.game-timer {
+  display: inline-flex;
+  align-items: center;
+  background-color: #f0f0f0;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 1.2rem;
+  margin: 10px 0;
+}
+
+.timer-label {
+  margin-right: 8px;
+  font-weight: bold;
+}
+
+.timer-value {
+  min-width: 80px;
+} 
