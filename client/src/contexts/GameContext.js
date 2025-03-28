@@ -208,51 +208,9 @@ export const GameProvider = ({ children }) => {
     return false;
   };
 
-  // Add this function to check if a user is in any active games
-  const checkForActiveGames = () => {
-    if (socket && connected) {
-      return new Promise((resolve) => {
-        // Set up a one-time listener for the response
-        const handleActiveGamesResponse = (data) => {
-          socket.off('active_games_response', handleActiveGamesResponse);
-          if (data.inGame) {
-            setCurrentGameWithStorage(data.game);
-            resolve(true);
-          } else {
-            resolve(false);
-          }
-        };
-        
-        socket.on('active_games_response', handleActiveGamesResponse);
-        
-        // Request check from server
-        socket.emit('check_active_games');
-        
-        // Set a timeout in case the server doesn't respond
-        setTimeout(() => {
-          socket.off('active_games_response', handleActiveGamesResponse);
-          resolve(false);
-        }, 3000);
-      });
-    }
-    return Promise.resolve(false);
-  };
-
-  // Update the createGame function
-  const createGame = async (options) => {
-    // First check if already in a game using our state
+  // Update the createGame function to check if already in a game
+  const createGame = (options) => {
     if (checkActiveGame()) {
-      if (window.confirm('You are already in a game. Return to that game?')) {
-        returnToActiveGame();
-        return;
-      }
-      alert('You must leave your current game before creating a new one.');
-      return;
-    }
-    
-    // Double-check with the server if we're in any active games
-    const inActiveGame = await checkForActiveGames();
-    if (inActiveGame) {
       if (window.confirm('You are already in a game. Return to that game?')) {
         returnToActiveGame();
         return;
@@ -278,21 +236,9 @@ export const GameProvider = ({ children }) => {
     }
   };
 
-  // Update the joinGame function similarly
-  const joinGame = async (roomId) => {
-    // First check if already in a game using our state
+  // Update the joinGame function to check if already in a game
+  const joinGame = (roomId) => {
     if (checkActiveGame()) {
-      if (window.confirm('You are already in a game. Return to that game?')) {
-        returnToActiveGame();
-        return;
-      }
-      alert('You must leave your current game before joining a new one.');
-      return;
-    }
-    
-    // Double-check with the server if we're in any active games
-    const inActiveGame = await checkForActiveGames();
-    if (inActiveGame) {
       if (window.confirm('You are already in a game. Return to that game?')) {
         returnToActiveGame();
         return;
