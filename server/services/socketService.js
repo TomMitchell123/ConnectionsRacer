@@ -507,6 +507,9 @@ module.exports = (io) => {
           if (!socket.isGuest) {
             usersInGames.delete(socket.userId);
           }
+          
+          // Send confirmation to client
+          socket.emit('leave_room_confirmed', { roomId });
           return;
         }
         
@@ -531,7 +534,12 @@ module.exports = (io) => {
           // If no players left, delete the game
           if (game.players.length === 0) {
             console.log(`Deleting game ${roomId} as no players remain`);
-            await Game.deleteOne({ roomId });
+            
+            // Use deleteOne instead of remove (which is deprecated)
+            const deleteResult = await Game.deleteOne({ roomId });
+            console.log(`Delete result: ${JSON.stringify(deleteResult)}`);
+            
+            // Make sure to remove from activeGames
             activeGames.delete(roomId);
           } else {
             // If the host left, assign a new host
@@ -552,13 +560,8 @@ module.exports = (io) => {
             // Notify other players
             io.to(roomId).emit('player_left', { 
               game,
-              playerId: socket.isGuest ? socket.userId : socket.userId
+              playerId: socket.userId
             });
-          }
-          
-          // Broadcast updated public games if the game is public
-          if (!game.isPrivate) {
-            broadcastPublicGames();
           }
         } else {
           console.log(`Player ${socket.userId} not found in game ${roomId}`);
@@ -575,8 +578,6 @@ module.exports = (io) => {
           if (activeGame.sockets.length === 0) {
             console.log(`Removing game ${roomId} from activeGames as no sockets remain`);
             activeGames.delete(roomId);
-          } else {
-            activeGames.set(roomId, activeGame);
           }
         }
 
@@ -597,10 +598,16 @@ module.exports = (io) => {
           }
         }
         
+        // Send confirmation to client
+        socket.emit('leave_room_confirmed', { roomId });
+        
         console.log(`Player ${socket.userId} successfully left room ${roomId}`);
       } catch (error) {
         console.error('Error leaving room:', error);
         socket.emit('game_error', { message: 'Failed to leave room' });
+        
+        // Still send confirmation to prevent client from getting stuck
+        socket.emit('leave_room_confirmed', { roomId });
       }
     });
     
