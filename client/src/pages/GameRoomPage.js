@@ -16,6 +16,8 @@ const GameRoomPage = () => {
   const [copySuccess, setCopySuccess] = useState(false);
   const [puzzle, setPuzzle] = useState(null);
   const navigate = useNavigate();
+  const [joinTime, setJoinTime] = useState(null);
+  const [canLeave, setCanLeave] = useState(true);
 
   useEffect(() => {
     if (!connected || !socket) {
@@ -206,10 +208,43 @@ const GameRoomPage = () => {
     };
   }, [connected, socket, roomId, currentGame, user, isGuest, guestId]);
 
+  useEffect(() => {
+    if (connected && socket && roomId) {
+      // When joining a room, record the join time
+      setJoinTime(Date.now());
+      setCanLeave(false);
+      
+      // After 800ms (increased from 500ms), allow leaving
+      const timer = setTimeout(() => {
+        setCanLeave(true);
+      }, 800);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [connected, socket, roomId]);
+
   const handleLeaveGame = async () => {
-    // Wait for the leaveGame promise to resolve before navigating
-    await leaveGame();
-    navigate('/');
+    // Check if enough time has passed since joining
+    const timeElapsed = Date.now() - (joinTime || 0);
+    
+    if (!canLeave) {
+      console.log(`Cannot leave game yet, only ${timeElapsed}ms since joining (need 800ms)`);
+      alert('Please wait a moment before leaving the game.');
+      return;
+    }
+    
+    // Disable the leave button while processing
+    setCanLeave(false);
+    
+    try {
+      // Wait for the leaveGame promise to resolve before navigating
+      await leaveGame();
+      navigate('/');
+    } catch (error) {
+      console.error('Error leaving game:', error);
+      // Re-enable the button if there was an error
+      setCanLeave(true);
+    }
   };
 
   const handleToggleReady = () => {

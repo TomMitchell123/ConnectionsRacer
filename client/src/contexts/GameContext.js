@@ -268,24 +268,25 @@ export const GameProvider = ({ children }) => {
     if (socket && connected && currentGame) {
       console.log(`Leaving game room: ${currentGame.roomId}`);
       
-      return new Promise((resolve, reject) => {
-        // Create a timeout to handle cases where server doesn't respond
-        const timeoutId = setTimeout(() => {
-          console.log('Server did not confirm leave, forcing client-side leave');
-          setCurrentGameWithStorage(null);
-          resolve(true);
-        }, 3000); // 3 second timeout
-        
-        // Listen for confirmation from server (one-time event)
-        socket.once('leave_confirmed', (data) => {
-          clearTimeout(timeoutId);
-          console.log('Server confirmed leave:', data);
-          setCurrentGameWithStorage(null);
-          resolve(true);
-        });
+      // Create a promise that resolves when the server confirms the leave
+      return new Promise((resolve) => {
+        // Clear the game state immediately on the client side
+        setCurrentGameWithStorage(null);
         
         // Send the leave request to the server
         socket.emit('leave_room', { roomId: currentGame.roomId });
+        
+        // Set up a one-time listener for leave confirmation
+        socket.once('leave_confirmed', (data) => {
+          console.log('Server confirmed player left the game:', data);
+          resolve(true);
+        });
+        
+        // Add a timeout in case the server doesn't respond
+        setTimeout(() => {
+          socket.off('leave_confirmed'); // Remove the listener
+          resolve(true); // Resolve anyway after 2 seconds
+        }, 2000);
       });
     } else {
       setCurrentGameWithStorage(null);
