@@ -270,36 +270,16 @@ export const GameProvider = ({ children }) => {
       
       // Create a promise that resolves when the server confirms the leave
       return new Promise((resolve) => {
-        // Store the roomId before clearing the game state
-        const roomId = currentGame.roomId;
-        
-        // Set up a one-time event listener for the leave confirmation
-        const handleLeaveConfirmation = (data) => {
-          console.log('Leave room confirmed:', data);
-          socket.off('leave_room_confirmed', handleLeaveConfirmation);
-          
-          // Clear the game state after server confirmation
-          setCurrentGameWithStorage(null);
-          
-          // Clear the timeout since we got confirmation
-          clearTimeout(timeoutId);
-          
-          resolve(true);
-        };
-        
-        // Listen for the confirmation
-        socket.on('leave_room_confirmed', handleLeaveConfirmation);
-        
-        // Set a timeout in case the server doesn't respond
-        const timeoutId = setTimeout(() => {
-          console.log('Leave confirmation timed out, clearing game state anyway');
-          socket.off('leave_room_confirmed', handleLeaveConfirmation);
-          setCurrentGameWithStorage(null);
-          resolve(true);
-        }, 3000); // 3 second timeout
+        // Clear the game state immediately on the client side
+        // This ensures the "Return to Game" banner disappears right away
+        setCurrentGameWithStorage(null);
         
         // Send the leave request to the server
-        socket.emit('leave_room', { roomId });
+        socket.emit('leave_room', { roomId: currentGame.roomId });
+        
+        // Resolve the promise immediately
+        // We've already cleared the client state, so we don't need to wait for server confirmation
+        resolve(true);
       });
     } else {
       setCurrentGameWithStorage(null);
@@ -328,45 +308,6 @@ export const GameProvider = ({ children }) => {
       }
     }
   }, []);
-
-  // Add this after your other useEffect hooks
-  useEffect(() => {
-    // This effect will check if the user is actually in a game on the server
-    if (socket && connected) {
-      // Function to verify game state with server
-      const verifyGameState = () => {
-        // Only check if we think we're in a game
-        if (currentGame) {
-          console.log('Verifying game state with server...');
-          socket.emit('verify_game_state');
-        }
-      };
-      
-      // Run once when connected
-      verifyGameState();
-      
-      // Set up interval to check periodically (every 30 seconds)
-      const intervalId = setInterval(verifyGameState, 30000);
-      
-      // Set up listener for server response
-      const handleGameStateVerification = (data) => {
-        console.log('Game state verification response:', data);
-        
-        // If server says we're not in a game but client thinks we are
-        if (!data.inGame && currentGame) {
-          console.log('Server says user is not in a game, clearing client state');
-          setCurrentGameWithStorage(null);
-        }
-      };
-      
-      socket.on('game_state_verification', handleGameStateVerification);
-      
-      return () => {
-        clearInterval(intervalId);
-        socket.off('game_state_verification', handleGameStateVerification);
-      };
-    }
-  }, [socket, connected, currentGame]);
 
   const value = {
     socket,
