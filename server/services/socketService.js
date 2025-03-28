@@ -352,38 +352,6 @@ module.exports = (io) => {
         
         console.log(`Player ${socket.userId} joining room ${roomId}`);
         
-        // Check if player is already in another game
-        const playerId = socket.isGuest ? socket.userId : socket.userId;
-        
-        // Find any games this player is already in
-        let query;
-        if (socket.isGuest) {
-          query = { 'players.guestId': playerId };
-        } else {
-          query = { 'players.userId': playerId };
-        }
-        
-        const existingGames = await Game.find(query);
-        
-        // If player is in other games, handle it
-        if (existingGames.length > 0) {
-          // If they're trying to join the same game they're already in, that's fine
-          const alreadyInThisGame = existingGames.some(game => game.roomId === roomId);
-          
-          if (alreadyInThisGame) {
-            // They're rejoining their current game, which is allowed
-            console.log(`Player ${playerId} is rejoining their current game ${roomId}`);
-          } else {
-            // They're in a different game, force them to leave that one first
-            console.log(`Player ${playerId} is in another game, sending error`);
-            socket.emit('game_error', { 
-              message: 'You are already in another game. Please leave that game first.',
-              gameId: existingGames[0].roomId
-            });
-            return;
-          }
-        }
-        
         // Find the game
         const game = await Game.findOne({ roomId });
         
