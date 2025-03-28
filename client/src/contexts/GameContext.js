@@ -167,16 +167,6 @@ export const GameProvider = ({ children }) => {
       }
     });
 
-    newSocket.on('leave_confirmed', (data) => {
-      console.log('Leave confirmed by server:', data);
-      // The game state will be cleared by the leaveGame function
-    });
-
-    newSocket.on('leave_error', (error) => {
-      console.error('Leave error from server:', error);
-      // The game state will still be cleared by the leaveGame function
-    });
-
     setSocket(newSocket);
 
     // Proper cleanup
@@ -218,9 +208,51 @@ export const GameProvider = ({ children }) => {
     return false;
   };
 
-  // Update the createGame function to check if already in a game
-  const createGame = (options) => {
+  // Add this function to check if a user is in any active games
+  const checkForActiveGames = () => {
+    if (socket && connected) {
+      return new Promise((resolve) => {
+        // Set up a one-time listener for the response
+        const handleActiveGamesResponse = (data) => {
+          socket.off('active_games_response', handleActiveGamesResponse);
+          if (data.inGame) {
+            setCurrentGameWithStorage(data.game);
+            resolve(true);
+          } else {
+            resolve(false);
+          }
+        };
+        
+        socket.on('active_games_response', handleActiveGamesResponse);
+        
+        // Request check from server
+        socket.emit('check_active_games');
+        
+        // Set a timeout in case the server doesn't respond
+        setTimeout(() => {
+          socket.off('active_games_response', handleActiveGamesResponse);
+          resolve(false);
+        }, 3000);
+      });
+    }
+    return Promise.resolve(false);
+  };
+
+  // Update the createGame function
+  const createGame = async (options) => {
+    // First check if already in a game using our state
     if (checkActiveGame()) {
+      if (window.confirm('You are already in a game. Return to that game?')) {
+        returnToActiveGame();
+        return;
+      }
+      alert('You must leave your current game before creating a new one.');
+      return;
+    }
+    
+    // Double-check with the server if we're in any active games
+    const inActiveGame = await checkForActiveGames();
+    if (inActiveGame) {
       if (window.confirm('You are already in a game. Return to that game?')) {
         returnToActiveGame();
         return;
@@ -246,9 +278,21 @@ export const GameProvider = ({ children }) => {
     }
   };
 
-  // Update the joinGame function to check if already in a game
-  const joinGame = (roomId) => {
+  // Update the joinGame function similarly
+  const joinGame = async (roomId) => {
+    // First check if already in a game using our state
     if (checkActiveGame()) {
+      if (window.confirm('You are already in a game. Return to that game?')) {
+        returnToActiveGame();
+        return;
+      }
+      alert('You must leave your current game before joining a new one.');
+      return;
+    }
+    
+    // Double-check with the server if we're in any active games
+    const inActiveGame = await checkForActiveGames();
+    if (inActiveGame) {
       if (window.confirm('You are already in a game. Return to that game?')) {
         returnToActiveGame();
         return;
@@ -279,39 +323,17 @@ export const GameProvider = ({ children }) => {
       console.log(`Leaving game room: ${currentGame.roomId}`);
       
       // Create a promise that resolves when the server confirms the leave
-      return new Promise((resolve, reject) => {
-        // Set a timeout to handle cases where the server doesn't respond
-        const timeoutId = setTimeout(() => {
-          console.log('Leave game request timed out, forcing client-side cleanup');
-          setCurrentGameWithStorage(null);
-          resolve(true);
-        }, 5000); // 5 second timeout
-        
-        // Listen for leave confirmation from server
-        const handleLeaveConfirmed = (data) => {
-          console.log('Leave confirmed by server:', data);
-          clearTimeout(timeoutId);
-          socket.off('leave_confirmed', handleLeaveConfirmed);
-          setCurrentGameWithStorage(null);
-          resolve(true);
-        };
-        
-        // Listen for error response
-        const handleLeaveError = (error) => {
-          console.error('Error leaving game:', error);
-          clearTimeout(timeoutId);
-          socket.off('leave_error', handleLeaveError);
-          // Still clear the game state on error to prevent UI issues
-          setCurrentGameWithStorage(null);
-          resolve(false);
-        };
-        
-        // Add temporary listeners for this leave operation
-        socket.on('leave_confirmed', handleLeaveConfirmed);
-        socket.on('leave_error', handleLeaveError);
+      return new Promise((resolve) => {
+        // Clear the game state immediately on the client side
+        // This ensures the "Return to Game" banner disappears right away
+        setCurrentGameWithStorage(null);
         
         // Send the leave request to the server
         socket.emit('leave_room', { roomId: currentGame.roomId });
+        
+        // Resolve the promise immediately
+        // We've already cleared the client state, so we don't need to wait for server confirmation
+        resolve(true);
       });
     } else {
       setCurrentGameWithStorage(null);
