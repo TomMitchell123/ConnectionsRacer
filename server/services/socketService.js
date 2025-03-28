@@ -1304,43 +1304,43 @@ module.exports = (io) => {
     socket.on('disconnect', async () => {
       console.log('Client disconnected:', socket.id);
       
-      // Clean up user tracking
-      if (socket.userId) {
-        if (socket.isGuest) {
-          connectedGuests.delete(socket.userId);
-        } else {
-          connectedUsers.delete(socket.userId);
+      // If this was a registered user, remove from userSockets
+      if (!socket.isGuest && socket.userId) {
+        // Only remove from userSockets if this is the current socket for this user
+        if (userSockets.get(socket.userId) === socket.id) {
+          userSockets.delete(socket.userId);
         }
         
-        // Check if user was in a game
-        const gameInfo = usersInGames.get(socket.userId);
-        if (gameInfo) {
-          const { roomId } = gameInfo;
+        // NEW: Check if user was in a game and handle it properly
+        if (usersInGames.has(socket.userId)) {
+          const { roomId } = usersInGames.get(socket.userId);
           
-          // Don't immediately remove from game, just update socket tracking
-          const activeGame = activeGames.get(roomId);
-          if (activeGame) {
-            activeGame.sockets = activeGame.sockets.filter(id => id !== socket.id);
+          // Only handle game cleanup if we have a roomId
+          if (roomId) {
+            console.log(`User ${socket.userId} disconnected while in game ${roomId}`);
             
-            // If no sockets left for this game, consider cleaning it up later
-            if (activeGame.sockets.length === 0) {
-              console.log(`No active sockets for game ${roomId}, will check later for cleanup`);
+            try {
+              // Find the game
+              const game = await Game.findOne({ roomId });
               
-              // Set a timeout to check if the game should be cleaned up
-              setTimeout(async () => {
-                // Re-check if there are any sockets for this game
-                const currentActiveGame = activeGames.get(roomId);
-                if (currentActiveGame && currentActiveGame.sockets.length === 0) {
-                  console.log(`Still no active sockets for game ${roomId}, cleaning up`);
+              if (game) {
+                // Don't remove the player immediately on disconnect
+                // This allows them to reconnect
+                
+                // But update the active games tracking
+                const activeGame = activeGames.get(roomId);
+                if (activeGame) {
+                  activeGame.sockets = activeGame.sockets.filter(id => id !== socket.id);
                   
-                  // Find the game to check if the player is still there
-                  const game = await Game.findOne({ roomId });
-                  if (game) {
-                    // Update public games list
-                    broadcastPublicGames();
+                  // If this was the last socket for this game, we might want to set a timeout
+                  // to clean up if the user doesn't reconnect within a certain period
+                  if (activeGame.sockets.length === 0) {
+                    console.log(`No active sockets left for game ${roomId}, but keeping game alive for reconnection`);
                   }
                 }
-              }, 60000); // Check after 1 minute
+              }
+            } catch (error) {
+              console.error('Error handling disconnect for user in game:', error);
             }
           }
         }
@@ -1653,6 +1653,47 @@ module.exports = (io) => {
       } catch (error) {
         console.error('Error checking active games:', error);
         socket.emit('active_games_response', { inGame: false });
+      }
+    });
+
+    // Add this to your socket event handlers in socketService.js
+    socket.on('verify_game_state', async () => {
+      try {
+        const userId = socket.userId;
+        let inGame = false;
+        let gameData = null;
+        
+        // Check if user is in a game
+        if (socket.isGuest) {
+          // For guests, check active games
+          for (const [roomId, activeGame] of activeGames.entries()) {
+            const game = activeGame.game;
+            if (game.players.some(p => p.guestId === userId)) {
+              inGame = true;
+              gameData = game;
+              break;
+            }
+          }
+        } else {
+          // For registered users, check usersInGames map
+          const userGameInfo = usersInGames.get(userId);
+          if (userGameInfo) {
+            inGame = true;
+            const game = await Game.findOne({ roomId: userGameInfo.roomId });
+            if (game) {
+              gameData = game;
+            }
+          }
+        }
+        
+        // Send verification response
+        socket.emit('game_state_verification', { 
+          inGame,
+          game: gameData
+        });
+      } catch (error) {
+        console.error('Error verifying game state:', error);
+        socket.emit('game_state_verification', { inGame: false });
       }
     });
   });
