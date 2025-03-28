@@ -20,32 +20,51 @@ module.exports = (io) => {
   // Send updated public games list to all clients
   const broadcastPublicGames = async () => {
     try {
-      // First, clean up any "zombie" games that might exist
-      const zombieGames = await Game.find({ 
-        status: 'waiting',
-        players: { $size: 0 } // Games with empty players array
+      // Get all public games that are in 'waiting' status
+      const publicGames = await Game.find({ 
+        isPrivate: false,
+        status: 'waiting'
+      }).populate('players.userId', 'username');
+      
+      // Filter out games where all players are ready
+      const availableGames = publicGames.filter(game => {
+        // If all players are ready, don't include this game
+        return !game.players.every(player => player.status === 'ready');
       });
       
-      // Delete any zombie games found
-      if (zombieGames.length > 0) {
-        console.log(`Found ${zombieGames.length} zombie games with no players, cleaning up`);
+      const formattedGames = availableGames.map(game => {
+        // Find the host player
+        const hostPlayer = game.players.find(player => player.isHost) || game.players[0];
         
-        for (const game of zombieGames) {
-          console.log(`Deleting zombie game ${game.roomId}`);
-          await Game.deleteOne({ _id: game._id });
-          activeGames.delete(game.roomId);
+        // Determine host name - for guests, use the guestId with Guest_ prefix
+        let hostName = 'Unknown';
+        if (hostPlayer) {
+          if (hostPlayer.userId && hostPlayer.userId.username) {
+            hostName = hostPlayer.userId.username;
+          } else if (hostPlayer.guestId) {
+            hostName = `Guest_${hostPlayer.guestId.substring(0, 6)}`;
+          } else if (hostPlayer.username) {
+            hostName = hostPlayer.username;
+          }
         }
-      }
+        
+        return {
+          roomId: game.roomId,
+          hostName: hostName,
+          players: game.players.map(player => ({
+            username: player.userId ? player.userId.username : (player.username || `Guest_${player.guestId?.substring(0, 6)}`),
+            rating: player.userId ? player.userId.rating : null,
+            status: player.status,
+            isHost: player.isHost
+          })),
+          playerCount: game.players.length,
+          isRated: game.isRated,
+          guestOnly: game.guestOnly,
+          status: 'waiting'
+        };
+      });
       
-      // Now get the updated list of public games
-      const publicGames = await Game.find({ 
-        isPrivate: false, 
-        status: 'waiting'
-      }).populate('hostId', 'username')
-        .populate('players.userId', 'username');
-      
-      // Send the raw games data - don't transform it here
-      io.emit('public_games_update', { games: publicGames });
+      io.emit('public_games', formattedGames);
     } catch (error) {
       console.error('Error broadcasting public games:', error);
     }
@@ -470,7 +489,6 @@ module.exports = (io) => {
       try {
         if (!socket.userId || !roomId) {
           console.log('Invalid leave_room request: missing userId or roomId');
-          socket.emit('leave_room_confirmed', { roomId });
           return;
         }
         
@@ -495,7 +513,7 @@ module.exports = (io) => {
           return;
         }
         
-        // Remove player from game
+        // Remove player from game - improved player finding logic
         const playerIndex = game.players.findIndex(p => {
           if (socket.isGuest) {
             return p.guestId === socket.userId;
@@ -517,15 +535,12 @@ module.exports = (io) => {
           if (game.players.length === 0) {
             console.log(`Deleting game ${roomId} as no players remain`);
             
-            try {
-              const deleteResult = await Game.deleteOne({ roomId });
-              console.log(`Delete result: ${JSON.stringify(deleteResult)}`);
-              
-              // Make sure to remove from activeGames
-              activeGames.delete(roomId);
-            } catch (deleteError) {
-              console.error(`Error deleting game ${roomId}:`, deleteError);
-            }
+            // Use deleteOne instead of remove (which is deprecated)
+            const deleteResult = await Game.deleteOne({ roomId });
+            console.log(`Delete result: ${JSON.stringify(deleteResult)}`);
+            
+            // Make sure to remove from activeGames
+            activeGames.delete(roomId);
           } else {
             // If the host left, assign a new host
             if (game.players.every(p => !p.isHost)) {
@@ -567,8 +582,12 @@ module.exports = (io) => {
         }
 
         // Update public games list for all clients
-        broadcastPublicGames();
-        
+        const publicGames = await Game.find({ isPrivate: false, status: 'waiting' })
+          .populate('hostId', 'username')
+          .populate('players.userId', 'username');
+
+        io.emit('public_games_update', { games: publicGames });
+
         // Always remove from usersInGames when leaving a room
         if (!socket.isGuest && socket.userId) {
           // Check if this user is in this specific game before removing
@@ -1759,32 +1778,4 @@ module.exports = (io) => {
     
     return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
   }
-
-  // Add a periodic cleanup function to run every minute
-  setInterval(async () => {
-    try {
-      console.log('Running periodic cleanup of zombie games');
-      
-      // Find games with no players
-      const zombieGames = await Game.find({ 
-        status: 'waiting',
-        players: { $size: 0 }
-      });
-      
-      if (zombieGames.length > 0) {
-        console.log(`Found ${zombieGames.length} zombie games to clean up`);
-        
-        for (const game of zombieGames) {
-          console.log(`Deleting zombie game ${game.roomId}`);
-          await Game.deleteOne({ _id: game._id });
-          activeGames.delete(game.roomId);
-        }
-        
-        // Update public games list
-        broadcastPublicGames();
-      }
-    } catch (error) {
-      console.error('Error in periodic cleanup:', error);
-    }
-  }, 60000); // Run every minute
 }; 
