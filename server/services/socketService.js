@@ -1591,54 +1591,6 @@ module.exports = (io) => {
         console.error('Error in game_completed handler:', error);
       }
     });
-
-    // Add this handler to verify if a player is still in a game
-    socket.on('verify_game', async ({ roomId }) => {
-      try {
-        if (!socket.userId) {
-          socket.emit('verify_game_response', { valid: false });
-          return;
-        }
-        
-        console.log(`Verifying if player ${socket.userId} is in game ${roomId}`);
-        
-        // Find the game
-        const game = await Game.findOne({ roomId });
-        
-        // Check if game exists and player is in it
-        let isValid = false;
-        
-        if (game) {
-          const playerInGame = game.players.some(p => {
-            if (socket.isGuest) {
-              return p.guestId === socket.userId;
-            } else {
-              return p.userId && p.userId.toString() === socket.userId;
-            }
-          });
-          
-          isValid = playerInGame;
-        }
-        
-        console.log(`Verification result for player ${socket.userId} in game ${roomId}: ${isValid}`);
-        socket.emit('verify_game_response', { valid: isValid, roomId });
-        
-        // If the player is not in the game but thinks they are, clean up tracking
-        if (!isValid) {
-          // Remove from usersInGames tracking
-          if (!socket.isGuest && usersInGames.has(socket.userId)) {
-            const userGameInfo = usersInGames.get(socket.userId);
-            if (userGameInfo && userGameInfo.roomId === roomId) {
-              console.log(`Removing user ${socket.userId} from usersInGames tracking during verification`);
-              usersInGames.delete(socket.userId);
-            }
-          }
-        }
-      } catch (error) {
-        console.error('Error verifying game:', error);
-        socket.emit('verify_game_response', { valid: false, roomId });
-      }
-    });
   });
 
   // Add this function to generate a puzzle (placeholder for now)

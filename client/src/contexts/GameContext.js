@@ -88,13 +88,6 @@ export const GameProvider = ({ children }) => {
 
     newSocket.on('authenticated', (data) => {
       console.log('Authentication successful:', data);
-      
-      // Verify game state after authentication
-      if (currentGame) {
-        setTimeout(() => {
-          verifyGameState();
-        }, 1000); // Small delay to ensure authentication completes
-      }
     });
 
     newSocket.on('auth_error', (error) => {
@@ -171,16 +164,6 @@ export const GameProvider = ({ children }) => {
         // If it's another player who left but we're still in the game,
         // update our current game state with the new player list
         setCurrentGameWithStorage(data.game);
-      }
-    });
-
-    newSocket.on('leave_room_confirmed', (data) => {
-      console.log('Leave room confirmed:', data);
-      
-      // If we still have a currentGame with this roomId, clear it
-      if (currentGame && currentGame.roomId === data.roomId) {
-        console.log('Clearing game state after confirmed leave');
-        setCurrentGameWithStorage(null);
       }
     });
 
@@ -287,34 +270,16 @@ export const GameProvider = ({ children }) => {
       
       // Create a promise that resolves when the server confirms the leave
       return new Promise((resolve) => {
-        // Set up a one-time listener for leave confirmation
-        const handleLeaveConfirmed = (data) => {
-          console.log('Leave room confirmed:', data);
-          socket.off('leave_room_confirmed', handleLeaveConfirmed);
-          
-          // Clear the game state
-          setCurrentGameWithStorage(null);
-          
-          // Resolve the promise
-          resolve(true);
-        };
-        
-        // Set up a timeout in case the server doesn't respond
-        const timeoutId = setTimeout(() => {
-          console.warn('Server did not confirm game leave within timeout, forcing client-side cleanup');
-          socket.off('leave_room_confirmed', handleLeaveConfirmed);
-          setCurrentGameWithStorage(null);
-          resolve(true);
-        }, 3000); // 3 second timeout
-        
-        // Listen for the confirmation
-        socket.once('leave_room_confirmed', (data) => {
-          clearTimeout(timeoutId);
-          handleLeaveConfirmed(data);
-        });
+        // Clear the game state immediately on the client side
+        // This ensures the "Return to Game" banner disappears right away
+        setCurrentGameWithStorage(null);
         
         // Send the leave request to the server
         socket.emit('leave_room', { roomId: currentGame.roomId });
+        
+        // Resolve the promise immediately
+        // We've already cleared the client state, so we don't need to wait for server confirmation
+        resolve(true);
       });
     } else {
       setCurrentGameWithStorage(null);
@@ -343,51 +308,6 @@ export const GameProvider = ({ children }) => {
       }
     }
   }, []);
-
-  // Add this function to verify if a user is actually in a game
-  const verifyGameState = () => {
-    if (socket && connected && currentGame) {
-      console.log('Verifying if user is still in game:', currentGame.roomId);
-      
-      // Set up a one-time listener for the verification response
-      socket.once('verify_game_response', (data) => {
-        console.log('Game verification response:', data);
-        
-        if (!data.valid) {
-          console.log('User is not in the game, clearing game state');
-          setCurrentGameWithStorage(null);
-        }
-      });
-      
-      // Request verification from the server
-      socket.emit('verify_game', { roomId: currentGame.roomId });
-    }
-  };
-
-  // Add this useEffect to clean up stale game references on app load
-  useEffect(() => {
-    const storedGame = sessionStorage.getItem('currentGame');
-    if (storedGame && socket && connected) {
-      try {
-        const game = JSON.parse(storedGame);
-        
-        // Set up a one-time listener for the verification response
-        socket.once('verify_game_response', (data) => {
-          if (!data.valid) {
-            console.log('Stored game is no longer valid, clearing');
-            sessionStorage.removeItem('currentGame');
-            setCurrentGame(null);
-          }
-        });
-        
-        // Request verification from the server
-        socket.emit('verify_game', { roomId: game.roomId });
-      } catch (e) {
-        console.error('Error parsing stored game:', e);
-        sessionStorage.removeItem('currentGame');
-      }
-    }
-  }, [socket, connected]);
 
   const value = {
     socket,
