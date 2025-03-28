@@ -201,7 +201,7 @@ export const GameProvider = ({ children }) => {
     }
 
     if (!socket || !connected) {
-      alert('Not connected to server');
+      alert('Not connected to server. Please refresh the page and try again.');
       return;
     }
 
@@ -229,7 +229,7 @@ export const GameProvider = ({ children }) => {
     }
 
     if (!socket || !connected) {
-      alert('Not connected to server');
+      alert('Not connected to server. Please refresh the page and try again.');
       return;
     }
 
@@ -251,15 +251,16 @@ export const GameProvider = ({ children }) => {
       
       // Create a promise that resolves when the server confirms the leave
       return new Promise((resolve) => {
-        // Clear the game state immediately on the client side
-        // This ensures the "Return to Game" banner disappears right away
+        // Store the roomId before clearing the game state
+        const roomId = currentGame.roomId;
+        
+        // Send the leave request to the server first
+        socket.emit('leave_room', { roomId });
+        
+        // Then clear the game state on the client side
         setCurrentGameWithStorage(null);
         
-        // Send the leave request to the server
-        socket.emit('leave_room', { roomId: currentGame.roomId });
-        
         // Resolve the promise immediately
-        // We've already cleared the client state, so we don't need to wait for server confirmation
         resolve(true);
       });
     } else {
