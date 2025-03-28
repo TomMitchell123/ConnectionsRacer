@@ -1769,6 +1769,7 @@ module.exports = (io) => {
       
       // Find all games
       const games = await Game.find({});
+      let cleanupCount = 0;
       
       for (const game of games) {
         // Check if any players are still connected
@@ -1777,16 +1778,32 @@ module.exports = (io) => {
         for (let i = 0; i < game.players.length; i++) {
           const player = game.players[i];
           let isConnected = false;
+          let isInGame = false;
           
           if (player.userId) {
             // Check if registered user is connected
             isConnected = connectedUsers.has(player.userId.toString());
+            
+            // Additional check: is this user actually in this game?
+            if (isConnected) {
+              const socketId = connectedUsers.get(player.userId.toString());
+              const socket = io.sockets.sockets.get(socketId);
+              isInGame = socket && socket.gameRoom === game.roomId;
+            }
           } else if (player.guestId) {
             // Check if guest is connected
             isConnected = connectedGuests.has(player.guestId);
+            
+            // Additional check: is this guest actually in this game?
+            if (isConnected) {
+              const socketId = connectedGuests.get(player.guestId);
+              const socket = io.sockets.sockets.get(socketId);
+              isInGame = socket && socket.gameRoom === game.roomId;
+            }
           }
           
-          if (!isConnected) {
+          // Remove player if not connected or not in this game
+          if (!isConnected || !isInGame) {
             playersToRemove.push(i);
           }
         }
@@ -1800,6 +1817,7 @@ module.exports = (io) => {
         if (game.players.length === 0) {
           await Game.deleteOne({ _id: game._id });
           console.log(`Deleted orphaned game ${game.roomId}`);
+          cleanupCount++;
         } else if (playersToRemove.length > 0) {
           // If we removed any players, save the game
           // If the host was removed, assign a new host
@@ -1808,16 +1826,19 @@ module.exports = (io) => {
           }
           await game.save();
           console.log(`Removed ${playersToRemove.length} disconnected players from game ${game.roomId}`);
+          cleanupCount++;
         }
       }
       
-      // Update public games list
-      broadcastPublicGames();
+      if (cleanupCount > 0) {
+        // Update public games list
+        broadcastPublicGames();
+      }
     } catch (error) {
       console.error('Error cleaning up orphaned games:', error);
     }
   };
 
-  // Run cleanup every 5 minutes
-  setInterval(cleanupOrphanedGames, 5 * 60 * 1000);
+  // Run cleanup more frequently - every 30 seconds instead of 5 minutes
+  setInterval(cleanupOrphanedGames, 30 * 1000);
 }; 
