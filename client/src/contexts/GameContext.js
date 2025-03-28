@@ -268,43 +268,24 @@ export const GameProvider = ({ children }) => {
     if (socket && connected && currentGame) {
       console.log(`Leaving game room: ${currentGame.roomId}`);
       
-      // Create a promise that resolves when the server confirms the leave
-      return new Promise((resolve) => {
-        // Set up a one-time event listener for leave confirmation
-        const handleLeaveConfirmed = (data) => {
-          console.log('Leave confirmed by server:', data);
-          // Clear the game state after server confirmation
+      return new Promise((resolve, reject) => {
+        // Create a timeout to handle cases where server doesn't respond
+        const timeoutId = setTimeout(() => {
+          console.log('Server did not confirm leave, forcing client-side leave');
           setCurrentGameWithStorage(null);
           resolve(true);
-        };
-        
-        // Set up a one-time event listener for errors
-        const handleLeaveError = (error) => {
-          console.error('Error leaving game:', error);
-          // Still clear the local state even if there was an error
-          setCurrentGameWithStorage(null);
-          resolve(false);
-        };
-        
-        // Add one-time event listeners
-        socket.once('leave_confirmed', handleLeaveConfirmed);
-        socket.once('leave_error', handleLeaveError);
-        
-        // Set a timeout in case the server doesn't respond
-        const timeoutId = setTimeout(() => {
-          socket.off('leave_confirmed', handleLeaveConfirmed);
-          socket.off('leave_error', handleLeaveError);
-          console.warn('Server did not confirm leave, clearing game state anyway');
-          setCurrentGameWithStorage(null);
-          resolve(false);
         }, 3000); // 3 second timeout
         
-        // Send the leave request to the server
-        socket.emit('leave_room', { 
-          roomId: currentGame.roomId,
-          userId: user?._id || null,
-          guestId: isGuest ? guestId : null
+        // Listen for confirmation from server (one-time event)
+        socket.once('leave_confirmed', (data) => {
+          clearTimeout(timeoutId);
+          console.log('Server confirmed leave:', data);
+          setCurrentGameWithStorage(null);
+          resolve(true);
         });
+        
+        // Send the leave request to the server
+        socket.emit('leave_room', { roomId: currentGame.roomId });
       });
     } else {
       setCurrentGameWithStorage(null);

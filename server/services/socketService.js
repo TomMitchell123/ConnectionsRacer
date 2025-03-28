@@ -235,11 +235,38 @@ module.exports = (io) => {
       }
     };
     
+    // Add this function to the socketService.js file
+    const isPlayerInAnyGame = async (userId, isGuest) => {
+      try {
+        let query;
+        if (isGuest) {
+          query = { 'players.guestId': userId };
+        } else {
+          query = { 'players.userId': userId };
+        }
+        
+        const games = await Game.find(query);
+        return games.length > 0;
+      } catch (error) {
+        console.error('Error checking if player is in any game:', error);
+        return false;
+      }
+    };
+
     // Create a new game room
     socket.on('create_room', async (options = {}) => {
       try {
         if (!socket.userId) {
           socket.emit('game_error', { message: 'Authentication required' });
+          return;
+        }
+        
+        // Check if player is already in a game
+        const alreadyInGame = await isPlayerInAnyGame(socket.userId, socket.isGuest);
+        if (alreadyInGame) {
+          socket.emit('game_error', { 
+            message: 'You are already in another game. Please leave that game first.' 
+          });
           return;
         }
         
@@ -485,78 +512,85 @@ module.exports = (io) => {
     });
     
     // Leave room
-    socket.on('leave_room', async ({ roomId, userId, guestId }) => {
+    socket.on('leave_room', async ({ roomId }) => {
       try {
+        if (!socket.userId) {
+          socket.emit('game_error', { message: 'Authentication required' });
+          return;
+        }
+        
+        console.log(`Player ${socket.userId} leaving room ${roomId}`);
+        
         // Find the game
         const game = await Game.findOne({ roomId });
         if (!game) {
-          socket.emit('leave_error', { message: 'Game not found' });
+          socket.emit('leave_confirmed', { success: true, message: 'Game not found' });
           return;
         }
         
         // Find the player index
         const playerIndex = game.players.findIndex(p => {
-          if (socket.isGuest || guestId) {
-            return p.guestId === (guestId || socket.userId);
+          if (socket.isGuest) {
+            return p.guestId === socket.userId;
           } else {
-            return p.userId && p.userId.toString() === (userId || socket.userId);
+            return p.userId && p.userId.toString() === socket.userId.toString();
           }
         });
         
-        if (playerIndex === -1) {
-          // Player not found in this game
+        if (playerIndex !== -1) {
+          // Remove the player from the game
+          game.players.splice(playerIndex, 1);
+          
+          // If no players left, delete the game
+          if (game.players.length === 0) {
+            await Game.deleteOne({ roomId });
+            console.log(`Game ${roomId} deleted as it has no players left`);
+          } else {
+            // If the host left, assign a new host
+            if (!game.players.some(p => p.isHost)) {
+              game.players[0].isHost = true;
+            }
+            await game.save();
+          }
+          
+          // Leave the socket room
+          socket.leave(roomId);
+          
+          // Remove from usersInGames map
+          if (!socket.isGuest && usersInGames.has(socket.userId)) {
+            usersInGames.delete(socket.userId);
+          }
+          
+          // Send confirmation to the client
           socket.emit('leave_confirmed', { 
             success: true, 
-            message: 'Player was not in the game' 
+            message: 'Successfully left the game' 
           });
-          return;
-        }
-        
-        // Remove the player from the game
-        game.players.splice(playerIndex, 1);
-        
-        // If no players left, delete the game
-        if (game.players.length === 0) {
-          await Game.deleteOne({ roomId });
-          activeGames.delete(roomId);
-        } else {
-          // If the host left, assign a new host
-          if (!game.players.some(p => p.isHost)) {
-            game.players[0].isHost = true;
+          
+          // Notify other players
+          socket.to(roomId).emit('player_left', {
+            playerId: socket.userId,
+            game: game
+          });
+          
+          // Update public games list
+          if (!game.isPrivate) {
+            broadcastPublicGames();
           }
-          await game.save();
-        }
-        
-        // Leave the socket room
-        socket.leave(roomId);
-        socket.gameRoom = null;
-        
-        // Remove from usersInGames map
-        if (!socket.isGuest && userId) {
-          usersInGames.delete(userId);
-        } else if (guestId) {
-          // Handle guest users if needed
-        }
-        
-        // Notify the client that they've left
-        socket.emit('leave_confirmed', { 
-          success: true, 
-          message: 'Successfully left the game' 
-        });
-        
-        // Notify other players in the room
-        socket.to(roomId).emit('player_left', {
-          playerId: socket.isGuest ? socket.userId : socket.userId,
-          game: game
-        });
-        
-        // Update public games list
-        if (!game.isPrivate) {
-          broadcastPublicGames();
+        } else {
+          // Player not found in the game, but still send confirmation
+          socket.emit('leave_confirmed', { 
+            success: true, 
+            message: 'Player not found in game' 
+          });
         }
       } catch (error) {
         console.error('Error leaving room:', error);
-        socket.emit('leave_error', { message: 'Error leaving game' });
+        // Still send confirmation to prevent client from hanging
+        socket.emit('leave_confirmed', { 
+          success: false, 
+          message: 'Error processing leave request' 
+        });
       }
     });
     
@@ -1727,4 +1761,63 @@ module.exports = (io) => {
     
     return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
   }
+
+  // Add this to the socketService.js initialization
+  const cleanupOrphanedGames = async () => {
+    try {
+      console.log('Running orphaned games cleanup...');
+      
+      // Find all games
+      const games = await Game.find({});
+      
+      for (const game of games) {
+        // Check if any players are still connected
+        let playersToRemove = [];
+        
+        for (let i = 0; i < game.players.length; i++) {
+          const player = game.players[i];
+          let isConnected = false;
+          
+          if (player.userId) {
+            // Check if registered user is connected
+            isConnected = connectedUsers.has(player.userId.toString());
+          } else if (player.guestId) {
+            // Check if guest is connected
+            isConnected = connectedGuests.has(player.guestId);
+          }
+          
+          if (!isConnected) {
+            playersToRemove.push(i);
+          }
+        }
+        
+        // Remove disconnected players (in reverse order to avoid index issues)
+        for (let i = playersToRemove.length - 1; i >= 0; i--) {
+          game.players.splice(playersToRemove[i], 1);
+        }
+        
+        // If no players left, delete the game
+        if (game.players.length === 0) {
+          await Game.deleteOne({ _id: game._id });
+          console.log(`Deleted orphaned game ${game.roomId}`);
+        } else if (playersToRemove.length > 0) {
+          // If we removed any players, save the game
+          // If the host was removed, assign a new host
+          if (!game.players.some(p => p.isHost) && game.players.length > 0) {
+            game.players[0].isHost = true;
+          }
+          await game.save();
+          console.log(`Removed ${playersToRemove.length} disconnected players from game ${game.roomId}`);
+        }
+      }
+      
+      // Update public games list
+      broadcastPublicGames();
+    } catch (error) {
+      console.error('Error cleaning up orphaned games:', error);
+    }
+  };
+
+  // Run cleanup every 5 minutes
+  setInterval(cleanupOrphanedGames, 5 * 60 * 1000);
 }; 
