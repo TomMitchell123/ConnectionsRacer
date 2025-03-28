@@ -352,11 +352,17 @@ module.exports = (io) => {
         
         console.log(`Player ${socket.userId} joining room ${roomId}`);
         
-        // Find the game
+        // Get the game from the database
         const game = await Game.findOne({ roomId });
         
         if (!game) {
           socket.emit('game_error', { message: 'Game not found' });
+          return;
+        }
+        
+        // Check if the game is in countdown or has already started
+        if (game.status === 'countdown' || game.status === 'in_progress') {
+          socket.emit('game_error', { message: 'Game has already started' });
           return;
         }
         
@@ -480,7 +486,7 @@ module.exports = (io) => {
         }
       } catch (error) {
         console.error('Error joining room:', error);
-        socket.emit('game_error', { message: 'Error joining room' });
+        socket.emit('game_error', { message: 'Failed to join game' });
       }
     });
     
@@ -1589,6 +1595,37 @@ module.exports = (io) => {
         console.log(`[DEBUG] GAME_COMPLETED: Game completion handling finished for room ${roomId}`);
       } catch (error) {
         console.error('Error in game_completed handler:', error);
+      }
+    });
+
+    // In the start_countdown handler
+    socket.on('start_countdown', async ({ roomId }) => {
+      try {
+        // Update game status to 'countdown'
+        await Game.findOneAndUpdate(
+          { roomId },
+          { $set: { status: 'countdown' } }
+        );
+        
+        // Emit to all clients that the game is now in countdown
+        io.to(roomId).emit('countdown_started', { roomId });
+        
+        // Remove this game from public games list if it's public
+        const game = await Game.findOne({ roomId });
+        if (game && game.isPublic) {
+          // Update public games list for all clients
+          const publicGames = await Game.find({ 
+            isPublic: true, 
+            status: 'waiting' // Only include games in waiting status
+          });
+          
+          io.emit('public_games_update', { games: publicGames });
+        }
+        
+        // Rest of your countdown logic
+        // ...
+      } catch (error) {
+        console.error('Error starting countdown:', error);
       }
     });
   });

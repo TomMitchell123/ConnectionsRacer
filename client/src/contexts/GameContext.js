@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
@@ -15,6 +15,9 @@ export const GameProvider = ({ children }) => {
   const [searching, setSearching] = useState(false);
   const { user, token, isGuest, guestId, checkIsAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const [isProcessingGameAction, setIsProcessingGameAction] = useState(false);
+  const [gameOperationInProgress, setGameOperationInProgress] = useState(false);
+  const gameOperationQueue = useRef([]);
 
   // Initialize socket connection
   useEffect(() => {
@@ -236,23 +239,83 @@ export const GameProvider = ({ children }) => {
     }
   };
 
-  // Update the joinGame function to check if already in a game
+  // Function to process the operation queue
+  const processGameOperationQueue = () => {
+    if (gameOperationQueue.current.length > 0 && !gameOperationInProgress) {
+      setGameOperationInProgress(true);
+      const nextOperation = gameOperationQueue.current.shift();
+      nextOperation().finally(() => {
+        setGameOperationInProgress(false);
+        // Process next operation in queue
+        setTimeout(processGameOperationQueue, 800);
+      });
+    }
+  };
+
+  // Queue a game operation
+  const queueGameOperation = (operation) => {
+    return new Promise((resolve) => {
+      gameOperationQueue.current.push(async () => {
+        try {
+          const result = await operation();
+          resolve(result);
+        } catch (error) {
+          console.error("Game operation failed:", error);
+          resolve(false);
+        }
+      });
+      
+      processGameOperationQueue();
+    });
+  };
+
+  // Update joinGame to use the queue
   const joinGame = (roomId) => {
-    if (checkActiveGame()) {
-      if (window.confirm('You are already in a game. Return to that game?')) {
-        returnToActiveGame();
-        return;
+    return queueGameOperation(async () => {
+      if (!socket || !connected) {
+        alert('Not connected to server, please refresh the page and try again.');
+        return Promise.resolve(false);
       }
-      alert('You must leave your current game before joining a new one.');
-      return;
-    }
 
-    if (!socket || !connected) {
-      alert('Not connected to server, please refresh the page and try again.');
-      return;
-    }
-
-    socket.emit('join_room', { roomId });
+      // Set processing flag to prevent rapid actions
+      setIsProcessingGameAction(true);
+      console.log(`Joining game room: ${roomId}`);
+      
+      // Create a promise that resolves when we get a response
+      return new Promise((resolve) => {
+        // Listen for game_error events
+        const handleGameError = (data) => {
+          alert(data.message);
+          setIsProcessingGameAction(false);
+          socket.off('game_error', handleGameError);
+          socket.off('room_joined', handleRoomJoined);
+          resolve(false);
+        };
+        
+        // Listen for successful join
+        const handleRoomJoined = (data) => {
+          setIsProcessingGameAction(false);
+          socket.off('game_error', handleGameError);
+          socket.off('room_joined', handleRoomJoined);
+          resolve(true);
+        };
+        
+        // Set up listeners
+        socket.on('game_error', handleGameError);
+        socket.on('room_joined', handleRoomJoined);
+        
+        // Emit the join_room event
+        socket.emit('join_room', { roomId });
+        
+        // Set a timeout in case we don't get a response
+        setTimeout(() => {
+          socket.off('game_error', handleGameError);
+          socket.off('room_joined', handleRoomJoined);
+          setIsProcessingGameAction(false);
+          resolve(false);
+        }, 5000);
+      });
+    });
   };
 
   // Request list of public games
@@ -263,28 +326,36 @@ export const GameProvider = ({ children }) => {
     }
   };
 
-  // Improve the leaveGame function to ensure proper cleanup
+  // Update leaveGame to use the queue
   const leaveGame = () => {
-    if (socket && connected && currentGame) {
-      console.log(`Leaving game room: ${currentGame.roomId}`);
+    return queueGameOperation(async () => {
+      // Existing leave logic
+      // ...
       
       // Create a promise that resolves when the server confirms the leave
       return new Promise((resolve) => {
-        // Clear the game state immediately on the client side
-        // This ensures the "Return to Game" banner disappears right away
-        setCurrentGameWithStorage(null);
+        // Add a forced delay before actually leaving
+        console.log('Adding delay before leaving game...');
         
-        // Send the leave request to the server
-        socket.emit('leave_room', { roomId: currentGame.roomId });
-        
-        // Resolve the promise immediately
-        // We've already cleared the client state, so we don't need to wait for server confirmation
-        resolve(true);
+        setTimeout(() => {
+          console.log('Delay complete, now leaving game');
+          
+          // Clear the game state immediately on the client side
+          setCurrentGameWithStorage(null);
+          
+          // Send the leave request to the server
+          socket.emit('leave_room', { roomId: currentGame.roomId });
+          
+          // Reset the processing flag
+          setTimeout(() => {
+            setIsProcessingGameAction(false);
+          }, 1000);
+          
+          // Resolve the promise
+          resolve(true);
+        }, 2000);
       });
-    } else {
-      setCurrentGameWithStorage(null);
-      return Promise.resolve(true);
-    }
+    });
   };
 
   const setCurrentGameWithStorage = (game) => {

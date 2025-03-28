@@ -7,7 +7,7 @@ import GamePlayUI from '../components/GamePlayUI';
 
 const GameRoomPage = () => {
   const { roomId } = useParams();
-  const { socket, connected, currentGame, leaveGame } = useGame();
+  const { socket, connected, currentGame, leaveGame, isProcessingGameAction } = useGame();
   const { user, isGuest, token, guestId } = useAuth();
   const [players, setPlayers] = useState([]);
   const [gameStatus, setGameStatus] = useState('waiting');
@@ -16,6 +16,9 @@ const GameRoomPage = () => {
   const [copySuccess, setCopySuccess] = useState(false);
   const [puzzle, setPuzzle] = useState(null);
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [leaveButtonEnabled, setLeaveButtonEnabled] = useState(true);
 
   useEffect(() => {
     if (!connected || !socket) {
@@ -192,6 +195,11 @@ const GameRoomPage = () => {
     // When component mounts or reloads, request the current game state
     socket.emit('get_game_state', { roomId });
 
+    // Add a delay when the component first mounts
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 1500);
+    
     return () => {
       socket.off('player_joined', handlePlayerJoined);
       socket.off('player_left', handlePlayerLeft);
@@ -203,13 +211,24 @@ const GameRoomPage = () => {
       socket.off('player_rejoined', handlePlayerRejoined);
       socket.off('reconnected_to_game', handleReconnectedToGame);
       socket.off('game_state', handleGameState);
+      clearTimeout(timer);
     };
   }, [connected, socket, roomId, currentGame, user, isGuest, guestId]);
 
   const handleLeaveGame = async () => {
+    // Set leaving state to true to show loading indicator
+    setIsLeaving(true);
+    
     // Wait for the leaveGame promise to resolve before navigating
-    await leaveGame();
-    navigate('/');
+    const success = await leaveGame();
+    
+    // Only navigate if the leave was successful
+    if (success) {
+      navigate('/');
+    } else {
+      // Reset the leaving state if unsuccessful
+      setIsLeaving(false);
+    }
   };
 
   const handleToggleReady = () => {
@@ -244,6 +263,16 @@ const GameRoomPage = () => {
   const isAllPlayersReady = () => {
     return players.length > 0 && players.every(p => p.status === 'ready');
   };
+
+  if (loading || isProcessingGameAction || isLeaving) {
+    return (
+      <div className="game-room-loading">
+        <h2>{isLeaving ? 'Leaving Game' : 'Loading Game Room'}</h2>
+        <div className="loading-spinner"></div>
+        <p>{isLeaving ? 'Please wait while we clean up...' : 'Please wait while we set up your game'}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="game-room-page">
@@ -307,8 +336,16 @@ const GameRoomPage = () => {
             >
               {isReady ? 'Not Ready?' : 'Ready?'}
             </button>
-            <button className="leave-button" onClick={handleLeaveGame}>
-              Leave Game
+            <button 
+              className={`leave-button ${isLeaving ? 'leaving' : ''}`}
+              onClick={handleLeaveGame}
+              disabled={isLeaving || isProcessingGameAction || !leaveButtonEnabled}
+            >
+              {isLeaving ? (
+                <span className="dot-animation">Leaving Game</span>
+              ) : (
+                'Leave Game'
+              )}
             </button>
           </>
         )}

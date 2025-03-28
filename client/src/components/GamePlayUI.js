@@ -26,6 +26,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   const [isTimerRunning, setIsTimerRunning] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [submissionHistory, setSubmissionHistory] = useState([]);
+  const [isLeaving, setIsLeaving] = useState(false);
   
   // Get current player ID
   const currentPlayerId = user?._id || (isGuest ? guestId : null);
@@ -500,11 +501,21 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   };
   
   // Function to handle returning to lobby
-  const handleBackToLobby = () => {
+  const handleBackToLobby = async () => {
+    // Set a leaving state to trigger the loading screen
+    setIsLeaving(true);
+    
     // Use the same leaveGame function that the Leave Game button uses
-    leaveGame();
-    // Navigate back to the home page
-    navigate('/');
+    const success = await leaveGame();
+    
+    // Only navigate if the leave was successful
+    if (success) {
+      // Navigate back to the home page
+      navigate('/');
+    } else {
+      // Reset the leaving state if unsuccessful
+      setIsLeaving(false);
+    }
   };
   
   // Add a function to handle deselecting all words
@@ -568,6 +579,16 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     
     return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
   };
+  
+  if (isLeaving) {
+    return (
+      <div className="game-room-loading">
+        <h2>Leaving Game</h2>
+        <div className="loading-spinner"></div>
+        <p>Please wait while we clean up...</p>
+      </div>
+    );
+  }
   
   if (!puzzle) {
     return <div className="loading-puzzle">Loading puzzle...</div>;
