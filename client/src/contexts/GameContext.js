@@ -107,28 +107,9 @@ export const GameProvider = ({ children }) => {
       navigate(`/game/${data.roomId}`);
     });
 
-    newSocket.on('game_error', (data) => {
-      console.error('Game error:', data);
-      alert(data.message);
-      
-      // If the error includes a gameId, it means we're already in that game
-      if (data.gameId) {
-        // Check if we have that game in our state
-        const storedGame = sessionStorage.getItem('currentGame');
-        if (storedGame) {
-          try {
-            const parsedGame = JSON.parse(storedGame);
-            if (parsedGame.roomId === data.gameId) {
-              // We have the game in our state, offer to return to it
-              if (window.confirm('Return to your existing game?')) {
-                returnToActiveGame();
-              }
-            }
-          } catch (e) {
-            console.error('Error parsing stored game:', e);
-          }
-        }
-      }
+    newSocket.on('game_error', (error) => {
+      console.error('Game error:', error);
+      alert(error.message);
     });
 
     newSocket.on('public_games', (games) => {
@@ -270,16 +251,32 @@ export const GameProvider = ({ children }) => {
       
       // Create a promise that resolves when the server confirms the leave
       return new Promise((resolve) => {
-        // Clear the game state immediately on the client side
-        // This ensures the "Return to Game" banner disappears right away
-        setCurrentGameWithStorage(null);
+        // Set up a one-time listener for leave confirmation
+        const handleLeaveConfirmed = (data) => {
+          console.log('Leave confirmed by server:', data);
+          socket.off('leave_confirmed', handleLeaveConfirmed);
+          
+          // Clear the game state after server confirms
+          setCurrentGameWithStorage(null);
+          resolve(true);
+        };
+        
+        // Set up a timeout in case the server doesn't respond
+        const timeoutId = setTimeout(() => {
+          console.log('Leave confirmation timed out, clearing game state anyway');
+          socket.off('leave_confirmed', handleLeaveConfirmed);
+          setCurrentGameWithStorage(null);
+          resolve(true);
+        }, 3000); // 3 second timeout
+        
+        // Listen for confirmation
+        socket.on('leave_confirmed', (data) => {
+          clearTimeout(timeoutId);
+          handleLeaveConfirmed(data);
+        });
         
         // Send the leave request to the server
         socket.emit('leave_room', { roomId: currentGame.roomId });
-        
-        // Resolve the promise immediately
-        // We've already cleared the client state, so we don't need to wait for server confirmation
-        resolve(true);
       });
     } else {
       setCurrentGameWithStorage(null);
