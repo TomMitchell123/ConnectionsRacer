@@ -516,66 +516,54 @@ module.exports = (io) => {
         
         // Find the player in the game
         const playerIndex = game.players.findIndex(p => {
-          if (socket.isGuest) {
-            return p.guestId === socket.userId;
-          } else {
-            const playerId = typeof p.userId === 'object' ? p.userId.toString() : p.userId;
-            return playerId === socket.userId;
-          }
+          const playerId = typeof p.userId === 'object' ? p.userId.toString() : p.userId;
+          return playerId === socket.userId;
         });
+        
+        if (playerIndex === -1) {
+          console.log(`Player ${socket.userId} not found in game ${roomId}`);
+          // Clean up socket state even if player not found in game
+          socket.leave(roomId);
+          socket.gameRoom = null;
+          
+          // Send confirmation to client
+          socket.emit('leave_confirmed', { success: true, roomId });
+          return;
+        }
         
         console.log(`Found player at index ${playerIndex} for user ${socket.userId} in game ${roomId}`);
         
-        if (playerIndex !== -1) {
-          // Remove the player from the game
-          game.players.splice(playerIndex, 1);
-          
-          // If no players left, delete the game
-          if (game.players.length === 0) {
-            console.log(`Deleting game ${roomId} as no players remain`);
-            
-            // Use deleteOne instead of remove (which is deprecated)
-            const deleteResult = await Game.deleteOne({ roomId });
-            console.log(`Delete result: ${JSON.stringify(deleteResult)}`);
-            
-            // Make sure to remove from activeGames
-            activeGames.delete(roomId);
-          } else {
-            // If the host left, assign a new host
-            if (game.players.every(p => !p.isHost)) {
-              console.log(`Assigning new host in game ${roomId}`);
-              game.players[0].isHost = true;
-            }
-            
-            // Save the updated game
-            await game.save();
-          }
-          
-          // Remove from usersInGames tracking if present
-          if (!socket.isGuest) {
-            console.log(`Removing user ${socket.userId} from usersInGames tracking`);
-            usersInGames.delete(socket.userId);
-          }
-        } else {
-          console.log(`Player ${socket.userId} not found in game ${roomId}`);
+        // Remove the player from the game
+        game.players.splice(playerIndex, 1);
+        
+        // If this was the host, assign a new host if there are other players
+        if (game.hostId.toString() === socket.userId && game.players.length > 0) {
+          console.log(`Assigning new host in game ${roomId}`);
+          game.hostId = game.players[0].userId;
         }
         
-        // Leave the socket room
+        // If no players remain, delete the game
+        if (game.players.length === 0) {
+          console.log(`Deleting game ${roomId} as no players remain`);
+          const deleteResult = await Game.deleteOne({ _id: game._id });
+          console.log(`Delete result:`, deleteResult);
+          
+          // Also remove from active games
+          activeGames.delete(roomId);
+        } else {
+          // Otherwise save the updated game
+          await game.save();
+        }
+        
+        // Remove from usersInGames tracking if present
+        if (!socket.isGuest) {
+          usersInGames.delete(socket.userId);
+          console.log(`Removing user ${socket.userId} from usersInGames tracking`);
+        }
+        
+        // Leave the socket.io room
         socket.leave(roomId);
         socket.gameRoom = null;
-        
-        // Remove socket from active games
-        const activeGame = activeGames.get(roomId);
-        if (activeGame) {
-          activeGame.sockets = activeGame.sockets.filter(id => id !== socket.id);
-          if (activeGame.sockets.length === 0) {
-            console.log(`Removing game ${roomId} from activeGames as no sockets remain`);
-            activeGames.delete(roomId);
-          }
-        }
-        
-        // Update public games list for all clients
-        broadcastPublicGames();
         
         // Send confirmation to the client
         socket.emit('leave_confirmed', { 
@@ -583,6 +571,9 @@ module.exports = (io) => {
           roomId,
           playerId: socket.userId
         });
+        
+        // Update public games list for all clients
+        broadcastPublicGames();
       } catch (error) {
         console.error('Error leaving room:', error);
         // Still send confirmation to client even if there was an error

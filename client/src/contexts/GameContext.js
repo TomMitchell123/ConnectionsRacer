@@ -107,9 +107,28 @@ export const GameProvider = ({ children }) => {
       navigate(`/game/${data.roomId}`);
     });
 
-    newSocket.on('game_error', (error) => {
-      console.error('Game error:', error);
-      alert(error.message);
+    newSocket.on('game_error', (data) => {
+      console.error('Game error:', data);
+      alert(data.message);
+      
+      // If the error includes a gameId, it means we're already in that game
+      if (data.gameId) {
+        // Check if we have that game in our state
+        const storedGame = sessionStorage.getItem('currentGame');
+        if (storedGame) {
+          try {
+            const parsedGame = JSON.parse(storedGame);
+            if (parsedGame.roomId === data.gameId) {
+              // We have the game in our state, offer to return to it
+              if (window.confirm('Return to your existing game?')) {
+                returnToActiveGame();
+              }
+            }
+          } catch (e) {
+            console.error('Error parsing stored game:', e);
+          }
+        }
+      }
     });
 
     newSocket.on('public_games', (games) => {
