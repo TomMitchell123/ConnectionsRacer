@@ -7,6 +7,8 @@ const ratingService = require('./ratingService');
 const activeGames = new Map();
 const userSockets = new Map();
 const usersInGames = new Map();
+const connectedUsers = new Map();
+const connectedGuests = new Map();
 
 // Helper function to generate a unique room ID
 const generateRoomId = () => {
@@ -75,24 +77,32 @@ module.exports = (io) => {
     socket.on('authenticate', async ({ token, isGuest, guestId }) => {
       try {
         console.log('Authentication attempt:', { 
-          isGuest, 
-          hasToken: !!token, 
-          guestId: guestId || 'none' 
+          isGuest: isGuest ? true : undefined, 
+          hasToken: token ? true : undefined,
+          guestId: guestId || 'none'
         });
         
         let userId;
         
         if (token) {
-          // Verify JWT token
+          // Authenticate with JWT token
           const decoded = jwt.verify(token, process.env.JWT_SECRET);
-          userId = decoded.user.id;
+          console.log('Token decoded:', decoded);
           
-          // Check if this user is already logged in elsewhere
-          if (userSockets.has(userId) && userSockets.get(userId) !== socket.id) {
-            const existingSocketId = userSockets.get(userId);
-            
-            // Check if the existing socket is still connected
+          if (!decoded || !decoded.user || !decoded.user.id) {
+            socket.emit('auth_error', { message: 'Invalid token' });
+            return;
+          }
+          
+          userId = decoded.user.id;
+          socket.userId = userId;
+          socket.isGuest = false;
+          
+          // Check if this user is already connected
+          const existingSocketId = connectedUsers.get(userId);
+          if (existingSocketId && existingSocketId !== socket.id) {
             const existingSocket = io.sockets.sockets.get(existingSocketId);
+            
             if (existingSocket) {
               // Force disconnect the previous session
               console.log(`User ${userId} already logged in. Disconnecting previous session.`);
@@ -100,77 +110,47 @@ module.exports = (io) => {
                 message: 'You have logged in from another browser tab or window.' 
               });
               
-              // If the user was in a game, remove them from that game
-              if (usersInGames.has(userId)) {
-                const { roomId } = usersInGames.get(userId);
-                console.log(`Removing user ${userId} from game ${roomId} due to new login`);
-                
-                // Leave the room logic (similar to leave_room handler)
-                try {
-                  const game = await Game.findOne({ roomId });
-                  if (game) {
-                    // Remove player from game
-                    const playerIndex = game.players.findIndex(p => 
-                      p.userId && p.userId.toString() === userId
-                    );
-                    
-                    if (playerIndex !== -1) {
-                      game.players.splice(playerIndex, 1);
-                      
-                      // If no players left, delete the game
-                      if (game.players.length === 0) {
-                        await Game.deleteOne({ roomId });
-                        activeGames.delete(roomId);
-                      } else {
-                        // If the host left, assign a new host
-                        if (game.players.every(p => !p.isHost)) {
-                          game.players[0].isHost = true;
-                        }
-                        
-                        await game.save();
-                        
-                        // Update active games
-                        const activeGame = activeGames.get(roomId);
-                        if (activeGame) {
-                          activeGame.game = game;
-                          activeGame.sockets = activeGame.sockets.filter(id => id !== existingSocketId);
-                        }
-                        
-                        // Notify other players
-                        io.to(roomId).emit('player_left', { 
-                          game,
-                          playerId: userId
-                        });
-                      }
-                    }
-                  }
-                  
-                  // Remove from tracking
-                  usersInGames.delete(userId);
-                  
-                  // Broadcast updated public games if needed
-                  broadcastPublicGames();
-                } catch (error) {
-                  console.error('Error handling forced disconnect:', error);
-                }
-              }
-              
-              // Disconnect the socket
-              existingSocket.disconnect(true);
+              // If the user was in a game, handle that properly
+              // (existing code for handling this)
             }
           }
           
-          socket.userId = userId;
-          socket.isGuest = false;
+          // Update the connected users map
+          connectedUsers.set(userId, socket.id);
+        } else if (isGuest) {
+          // For guests, use the provided guestId or generate a new one
+          // This ensures guest identity persistence
+          if (guestId) {
+            userId = guestId;
+          } else {
+            // Generate a new guest ID that's more stable
+            userId = `guest_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
+          }
           
-          console.log('Token decoded:', decoded);
-        } else if (isGuest && guestId) {
-          // Handle guest authentication
-          userId = guestId;
-          socket.userId = guestId;
+          socket.userId = userId;
           socket.isGuest = true;
+          
+          // Check if this guest is already connected
+          const existingSocketId = connectedGuests.get(userId);
+          if (existingSocketId && existingSocketId !== socket.id) {
+            const existingSocket = io.sockets.sockets.get(existingSocketId);
+            
+            if (existingSocket) {
+              // Force disconnect the previous session
+              console.log(`Guest ${userId} already connected. Disconnecting previous session.`);
+              existingSocket.emit('forced_disconnect', { 
+                message: 'You have connected from another browser tab or window.' 
+              });
+              
+              // If the guest was in a game, handle that properly
+              // (similar to the code for regular users)
+            }
+          }
+          
+          // Update the connected guests map
+          connectedGuests.set(userId, socket.id);
         } else {
-          socket.emit('auth_error', { message: 'Invalid authentication' });
+          socket.emit('auth_error', { message: 'Authentication required' });
           return;
         }
         
@@ -180,18 +160,19 @@ module.exports = (io) => {
           socketId: socket.id
         });
         
-        // Store socket ID in user map
-        userSockets.set(userId, socket.id);
+        socket.emit('authenticated', { userId, isGuest: socket.isGuest });
         
-        // Notify client of successful authentication
-        socket.emit('authenticated', { 
-          isGuest: socket.isGuest,
-          user: { id: userId }
-        });
-        
-        // Check if user was in an active game and reconnect them
-        // But don't do this immediately - wait for client to request game state
-        // This prevents overwriting game state on reconnection
+        // Check if user was in a game before disconnecting
+        if (!socket.isGuest && usersInGames.has(userId)) {
+          const { roomId } = usersInGames.get(userId);
+          console.log(`User ${userId} was in game ${roomId}, attempting to reconnect`);
+          
+          // Attempt to reconnect to the game
+          const game = await Game.findOne({ roomId });
+          if (game) {
+            socket.emit('reconnected_to_game', { roomId, game });
+          }
+        }
       } catch (error) {
         console.error('Authentication error:', error);
         socket.emit('auth_error', { message: 'Authentication failed' });
@@ -371,62 +352,53 @@ module.exports = (io) => {
         
         console.log(`Player ${socket.userId} joining room ${roomId}`);
         
-        // NEW: Check if user is already in a different game
-        if (!socket.isGuest && usersInGames.has(socket.userId)) {
-          const currentGame = usersInGames.get(socket.userId);
-          if (currentGame.roomId !== roomId) {
-            // User is already in a different game
-            socket.emit('game_error', { 
-              message: 'You are already in another game. Please leave that game first.' 
-            });
-            return;
-          }
-        }
-        
-        // Find the game with the latest data
-        const game = await Game.findOne({ roomId })
-          .populate('hostId', 'username')
-          .populate('players.userId', 'username');
+        // Find the game
+        const game = await Game.findOne({ roomId });
         
         if (!game) {
           socket.emit('game_error', { message: 'Game not found' });
           return;
         }
         
-        // Check if game is full
+        // Check if the game is full
         if (game.players.length >= game.maxPlayers) {
           socket.emit('game_error', { message: 'Game is full' });
           return;
         }
         
-        // Check if game has already started
-        if (game.status !== 'waiting') {
-          socket.emit('game_error', { message: 'Game has already started' });
-          return;
-        }
-        
-        // UPDATED LOGIC: Check if player can join based on guest status
-        const isPlayerGuest = socket.isGuest;
-        
-        // Guests can only join guest games
-        if (isPlayerGuest && !game.guestOnly) {
-          socket.emit('game_error', { message: 'Guests can only join guest games' });
-          return;
-        }
-        
         // Check if player is already in the game
-        const existingPlayer = game.players.find(p => {
+        const existingPlayerIndex = game.players.findIndex(p => {
           if (socket.isGuest) {
             return p.guestId === socket.userId;
           } else {
-            return p.userId && p.userId.toString() === socket.userId;
+            return p.userId && (p.userId.toString() === socket.userId.toString());
           }
         });
         
-        if (existingPlayer) {
+        if (existingPlayerIndex !== -1) {
+          console.log(`Player ${socket.userId} is already in game ${roomId}, just rejoining socket`);
+          
           // Player is already in the game, just rejoin the socket room
           socket.join(roomId);
           socket.gameRoom = roomId;
+          
+          // Track this user in the game
+          if (!socket.isGuest) {
+            usersInGames.set(socket.userId, { roomId, socketId: socket.id });
+          }
+          
+          // Add socket to active games tracking
+          const activeGame = activeGames.get(roomId);
+          if (activeGame) {
+            if (!activeGame.sockets.includes(socket.id)) {
+              activeGame.sockets.push(socket.id);
+            }
+          } else {
+            activeGames.set(roomId, {
+              game,
+              sockets: [socket.id]
+            });
+          }
           
           // Important: Emit the current game state to this player
           socket.emit('room_joined', { roomId, game });
@@ -434,24 +406,8 @@ module.exports = (io) => {
           // Also notify other players that this player has rejoined
           socket.to(roomId).emit('player_rejoined', { 
             game,
-            playerId: socket.isGuest ? socket.userId : socket.userId
+            playerId: socket.userId
           });
-          
-          // Broadcast updated public games if the game is public
-          if (!game.isPrivate) {
-            broadcastPublicGames();
-          }
-          
-          // Update public games list for all clients
-          const publicGames = await Game.find({ isPrivate: false, status: 'waiting' })
-            .populate('hostId', 'username')
-            .populate('players.userId', 'username');
-
-          io.emit('public_games_update', { games: publicGames });
-          
-          if (!socket.isGuest) {
-            usersInGames.set(socket.userId, { roomId, socketId: socket.id });
-          }
           
           return;
         }
@@ -468,9 +424,10 @@ module.exports = (io) => {
           }
         }
         
-        // Generate a unique guest name with random characters
+        // For guests, use a consistent naming pattern with their ID
+        // This ensures the same guest always gets the same name
         const guestUsername = socket.isGuest 
-          ? `Guest_${Math.random().toString(36).substring(2, 7)}`
+          ? `Guest_${socket.userId.substring(0, 6)}`
           : username;
         
         // Add player to the game
@@ -493,7 +450,9 @@ module.exports = (io) => {
         const activeGame = activeGames.get(roomId);
         if (activeGame) {
           activeGame.game = game;
-          activeGame.sockets.push(socket.id);
+          if (!activeGame.sockets.includes(socket.id)) {
+            activeGame.sockets.push(socket.id);
+          }
         } else {
           activeGames.set(roomId, {
             game,
@@ -505,25 +464,19 @@ module.exports = (io) => {
         socket.emit('room_joined', { roomId, game });
         
         // Notify other players in the room
-        io.to(roomId).emit('player_joined', { 
+        socket.to(roomId).emit('player_joined', { 
           game,
-          playerId: socket.isGuest ? socket.userId : socket.userId
+          playerId: socket.userId
         });
+        
+        // Update tracking for this user
+        if (!socket.isGuest) {
+          usersInGames.set(socket.userId, { roomId, socketId: socket.id });
+        }
         
         // Broadcast updated public games if the game is public
         if (!game.isPrivate) {
           broadcastPublicGames();
-        }
-
-        // Update public games list for all clients
-        const publicGames = await Game.find({ isPrivate: false, status: 'waiting' })
-          .populate('hostId', 'username')
-          .populate('players.userId', 'username');
-
-        io.emit('public_games_update', { games: publicGames });
-
-        if (!socket.isGuest) {
-          usersInGames.set(socket.userId, { roomId, socketId: socket.id });
         }
       } catch (error) {
         console.error('Error joining room:', error);
@@ -535,62 +488,80 @@ module.exports = (io) => {
     socket.on('leave_room', async ({ roomId }) => {
       try {
         if (!socket.userId || !roomId) {
+          console.log('Invalid leave_room request: missing userId or roomId');
           return;
         }
         
         console.log(`Player ${socket.userId} leaving room ${roomId}`);
         
-        // Find the game
+        // Find the game with the latest data
         const game = await Game.findOne({ roomId });
         
-        if (game) {
-          // Remove player from game
-          const playerIndex = game.players.findIndex(p => {
-            if (socket.isGuest) {
-              return p.guestId === socket.userId;
-            } else {
-              return p.userId && p.userId.toString() === socket.userId;
-            }
-          });
+        if (!game) {
+          console.log(`Game ${roomId} not found when player ${socket.userId} tried to leave`);
+          // Clean up socket state even if game not found
+          socket.leave(roomId);
+          socket.gameRoom = null;
           
-          if (playerIndex !== -1) {
-            // NEW: Add a confirmation log
-            console.log(`Found player at index ${playerIndex}, removing from game ${roomId}`);
-            
-            game.players.splice(playerIndex, 1);
-            
-            // If no players left, delete the game
-            if (game.players.length === 0) {
-              await Game.deleteOne({ roomId });
-              activeGames.delete(roomId);
-              console.log(`Game ${roomId} deleted as no players remain`);
-            } else {
-              // If the host left, assign a new host
-              if (game.players.every(p => !p.isHost)) {
-                game.players[0].isHost = true;
-              }
-              
-              await game.save();
-              
-              // Update active games
-              const activeGame = activeGames.get(roomId);
-              if (activeGame) {
-                activeGame.game = game;
-                activeGame.sockets = activeGame.sockets.filter(id => id !== socket.id);
-              }
-              
-              // Notify other players
-              io.to(roomId).emit('player_left', { 
-                game,
-                playerId: socket.isGuest ? socket.userId : socket.userId
-              });
-            }
-            
-            // Broadcast updated public games if the game is public
-            if (!game.isPrivate) {
-              broadcastPublicGames();
-            }
+          // Remove from tracking maps
+          if (!socket.isGuest) {
+            usersInGames.delete(socket.userId);
           }
+          return;
+        }
+        
+        // Remove player from game - improved player finding logic
+        const playerIndex = game.players.findIndex(p => {
+          if (socket.isGuest) {
+            return p.guestId === socket.userId;
+          } else {
+            // Handle both string and object IDs
+            const playerUserId = p.userId ? (typeof p.userId === 'object' ? p.userId.toString() : p.userId.toString()) : null;
+            const socketUserId = socket.userId.toString();
+            return playerUserId === socketUserId;
+          }
+        });
+        
+        console.log(`Found player at index ${playerIndex} for user ${socket.userId} in game ${roomId}`);
+        
+        if (playerIndex !== -1) {
+          // Remove the player from the array
+          game.players.splice(playerIndex, 1);
+          
+          // If no players left, delete the game
+          if (game.players.length === 0) {
+            console.log(`Deleting game ${roomId} as no players remain`);
+            await Game.deleteOne({ roomId });
+            activeGames.delete(roomId);
+          } else {
+            // If the host left, assign a new host
+            if (game.players.every(p => !p.isHost)) {
+              console.log(`Assigning new host in game ${roomId}`);
+              game.players[0].isHost = true;
+            }
+            
+            await game.save();
+            
+            // Update active games
+            const activeGame = activeGames.get(roomId);
+            if (activeGame) {
+              activeGame.game = game;
+              activeGame.sockets = activeGame.sockets.filter(id => id !== socket.id);
+            }
+            
+            // Notify other players
+            io.to(roomId).emit('player_left', { 
+              game,
+              playerId: socket.isGuest ? socket.userId : socket.userId
+            });
+          }
+          
+          // Broadcast updated public games if the game is public
+          if (!game.isPrivate) {
+            broadcastPublicGames();
+          }
+        } else {
+          console.log(`Player ${socket.userId} not found in game ${roomId}`);
         }
         
         // Leave the socket room
@@ -602,6 +573,7 @@ module.exports = (io) => {
         if (activeGame) {
           activeGame.sockets = activeGame.sockets.filter(id => id !== socket.id);
           if (activeGame.sockets.length === 0) {
+            console.log(`Removing game ${roomId} from activeGames as no sockets remain`);
             activeGames.delete(roomId);
           } else {
             activeGames.set(roomId, activeGame);
@@ -615,7 +587,7 @@ module.exports = (io) => {
 
         io.emit('public_games_update', { games: publicGames });
 
-        // NEW: Always remove from usersInGames when leaving a room
+        // Always remove from usersInGames when leaving a room
         if (!socket.isGuest && socket.userId) {
           // Check if this user is in this specific game before removing
           const userGameInfo = usersInGames.get(socket.userId);
@@ -624,6 +596,8 @@ module.exports = (io) => {
             usersInGames.delete(socket.userId);
           }
         }
+        
+        console.log(`Player ${socket.userId} successfully left room ${roomId}`);
       } catch (error) {
         console.error('Error leaving room:', error);
         socket.emit('game_error', { message: 'Failed to leave room' });

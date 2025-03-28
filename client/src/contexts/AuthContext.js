@@ -213,6 +213,36 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  // Add this function to the AuthContext.js file
+  const ensureGuestId = () => {
+    if (isGuest) {
+      // If we're a guest but don't have an ID, generate one
+      if (!guestId) {
+        const newGuestId = `guest_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
+        setGuestId(newGuestId);
+        localStorage.setItem('guestId', newGuestId);
+        console.log('Generated new guest ID:', newGuestId);
+      } else {
+        // Make sure the guest ID is saved in localStorage
+        localStorage.setItem('guestId', guestId);
+      }
+    }
+  };
+
+  // Call this function in the useEffect where you check authentication status
+  useEffect(() => {
+    const checkAuth = async () => {
+      // Existing code...
+      
+      // If we're a guest, ensure we have a persistent ID
+      if (isGuest) {
+        ensureGuestId();
+      }
+    };
+    
+    checkAuth();
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{

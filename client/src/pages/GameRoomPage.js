@@ -214,7 +214,7 @@ const GameRoomPage = () => {
 
   const handleToggleReady = () => {
     if (!connected || !socket) {
-      alert('Not connected to server. Please refresh the page and try again.');
+      alert('Not connected to server, please refresh the page and try again.');
       return;
     }
     
