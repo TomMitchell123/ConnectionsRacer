@@ -15,7 +15,6 @@ export const GameProvider = ({ children }) => {
   const [searching, setSearching] = useState(false);
   const { user, token, isGuest, guestId, checkIsAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const [pendingOperation, setPendingOperation] = useState(false);
 
   // Initialize socket connection
   useEffect(() => {
@@ -190,7 +189,7 @@ export const GameProvider = ({ children }) => {
     return false;
   };
 
-  // Update the createGame function with debouncing
+  // Update the createGame function to check if already in a game
   const createGame = (options) => {
     if (checkActiveGame()) {
       if (window.confirm('You are already in a game. Return to that game?')) {
@@ -206,46 +205,15 @@ export const GameProvider = ({ children }) => {
       return;
     }
 
-    // Set pending operation flag
-    setPendingOperation(true);
-
     try {
       // If user is a guest, force guestOnly to true
       if (isGuest) {
         options.guestOnly = true;
       }
       
-      // Create a promise to track when the game is created
-      return new Promise((resolve) => {
-        // Listen for game creation confirmation
-        const handleGameCreated = (data) => {
-          console.log('Game created:', data);
-          socket.off('room_created', handleGameCreated);
-          setPendingOperation(false);
-          resolve(data);
-        };
-        
-        // Set a timeout in case the server doesn't respond
-        const timeoutId = setTimeout(() => {
-          console.log('Game creation timed out');
-          socket.off('room_created', handleGameCreated);
-          setPendingOperation(false);
-          resolve(null);
-        }, 3000);
-        
-        // Listen for game creation confirmation
-        socket.on('room_created', (data) => {
-          clearTimeout(timeoutId);
-          handleGameCreated(data);
-        });
-        
-        // Send the create request
-        socket.emit('create_room', options);
-      });
+      socket.emit('create_room', options);
     } catch (error) {
       console.error('Error creating game:', error);
-      setPendingOperation(false);
-      return Promise.resolve(null);
     }
   };
 
@@ -276,34 +244,8 @@ export const GameProvider = ({ children }) => {
     }
   };
 
-  // Update the leaveGame function to check for pending operations
+  // Improve the leaveGame function to ensure proper cleanup
   const leaveGame = () => {
-    if (pendingOperation) {
-      console.log('Operation in progress, waiting before leaving game...');
-      // Wait for pending operation to complete before leaving
-      return new Promise(resolve => {
-        const checkInterval = setInterval(() => {
-          if (!pendingOperation) {
-            clearInterval(checkInterval);
-            // Now proceed with leaving
-            performLeaveGame().then(resolve);
-          }
-        }, 100);
-        
-        // Set a timeout to prevent infinite waiting
-        setTimeout(() => {
-          clearInterval(checkInterval);
-          console.log('Timed out waiting for pending operation, leaving anyway');
-          performLeaveGame().then(resolve);
-        }, 5000);
-      });
-    }
-    
-    return performLeaveGame();
-  };
-
-  // Extract the actual leave game logic to a separate function
-  const performLeaveGame = () => {
     if (socket && connected && currentGame) {
       console.log(`Leaving game room: ${currentGame.roomId}`);
       

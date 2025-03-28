@@ -236,7 +236,7 @@ module.exports = (io) => {
     };
     
     // Create a new game room
-    socket.on('create_room', async (options) => {
+    socket.on('create_room', async (options = {}) => {
       try {
         if (!socket.userId) {
           socket.emit('game_error', { message: 'Authentication required' });
@@ -489,7 +489,6 @@ module.exports = (io) => {
       try {
         if (!socket.userId || !roomId) {
           console.log('Invalid leave_room request: missing userId or roomId');
-          socket.emit('leave_confirmed', { success: false, roomId, error: 'Invalid request' });
           return;
         }
         
@@ -500,19 +499,8 @@ module.exports = (io) => {
         
         if (!game) {
           console.log(`Game ${roomId} not found when player ${socket.userId} tried to leave`);
-          
-          // Check if this user is tracked as being in this game
-          if (!socket.isGuest && usersInGames.has(socket.userId)) {
-            const userGameInfo = usersInGames.get(socket.userId);
-            if (userGameInfo.roomId === roomId) {
-              console.log(`Removing user ${socket.userId} from usersInGames tracking`);
-              usersInGames.delete(socket.userId);
-            }
-          }
-          
           // Clean up socket state even if game not found
           socket.leave(roomId);
-          socket.gameRoom = null;
           
           // Send confirmation to client
           socket.emit('leave_confirmed', { success: true, roomId });
