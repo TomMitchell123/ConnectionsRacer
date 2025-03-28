@@ -501,15 +501,9 @@ module.exports = (io) => {
           console.log(`Game ${roomId} not found when player ${socket.userId} tried to leave`);
           // Clean up socket state even if game not found
           socket.leave(roomId);
-          socket.gameRoom = null;
-          
-          // Remove from tracking maps
-          if (!socket.isGuest) {
-            usersInGames.delete(socket.userId);
-          }
           
           // Send confirmation to client
-          socket.emit('leave_room_confirmed', { roomId });
+          socket.emit('leave_confirmed', { success: true, roomId });
           return;
         }
         
@@ -598,16 +592,23 @@ module.exports = (io) => {
           }
         }
         
-        // Send confirmation to client
-        socket.emit('leave_room_confirmed', { roomId });
+        // Send confirmation to the client that they've left
+        socket.emit('leave_confirmed', { 
+          success: true, 
+          roomId,
+          playerId: socket.userId
+        });
         
-        console.log(`Player ${socket.userId} successfully left room ${roomId}`);
+        // Broadcast updated public games
+        broadcastPublicGames();
       } catch (error) {
         console.error('Error leaving room:', error);
-        socket.emit('game_error', { message: 'Failed to leave room' });
-        
-        // Still send confirmation to prevent client from getting stuck
-        socket.emit('leave_room_confirmed', { roomId });
+        // Still send confirmation to client even if there was an error
+        socket.emit('leave_confirmed', { 
+          success: false, 
+          roomId,
+          error: 'Server error'
+        });
       }
     });
     
