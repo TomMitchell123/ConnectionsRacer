@@ -267,10 +267,10 @@ export const AuthProvider = ({ children }) => {
     const queryParams = new URLSearchParams(window.location.search);
     const tokenFromUrl = queryParams.get('token');
     
+    // Clear the URL parameters regardless of whether there's a token
+    window.history.replaceState({}, document.title, window.location.pathname);
+    
     if (tokenFromUrl) {
-      // Clear the token from URL to prevent issues on refresh
-      window.history.replaceState({}, document.title, window.location.pathname);
-      
       // Save the token and update state
       localStorage.setItem('token', tokenFromUrl);
       setToken(tokenFromUrl);

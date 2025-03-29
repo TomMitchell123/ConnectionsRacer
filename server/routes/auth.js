@@ -70,6 +70,15 @@ passport.use(new GoogleStrategy({
   }
 ));
 
+// Generate JWT token
+const generateToken = (user) => {
+  return jwt.sign(
+    { user: { id: user.id, username: user.username } },
+    process.env.JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+};
+
 // Google OAuth routes
 router.get('/google', 
   passport.authenticate('google', { 
@@ -80,27 +89,20 @@ router.get('/google',
 
 router.get('/google/callback', 
   passport.authenticate('google', { 
-    session: false,
-    failureRedirect: '/login' 
+    failureRedirect: process.env.CLIENT_URL+"/login" || 'http://localhost:3000/login',
+    session: false 
   }),
   (req, res) => {
-    // Create JWT token
-    const payload = {
-      user: {
-        id: req.user.id
-      }
-    };
-
-    jwt.sign(
-      payload,
-      process.env.JWT_SECRET,
-      { expiresIn: '7d' },
-      (err, token) => {
-        if (err) throw err;
-        // Redirect to frontend with token
-        res.redirect(`${process.env.CLIENT_URL}?token=${token}`);
-      }
-    );
+    try {
+      // Generate token
+      const token = generateToken(req.user);
+      
+      // Redirect to client with token
+      res.redirect(`${process.env.CLIENT_URL+"/login" || 'http://localhost:3000/login'}?token=${token}`);
+    } catch (error) {
+      console.error('Google auth error:', error);
+      res.redirect(process.env.CLIENT_URL+"/login" || 'http://localhost:3000/login');
+    }
   }
 );
 
