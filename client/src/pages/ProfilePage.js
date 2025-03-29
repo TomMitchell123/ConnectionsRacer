@@ -140,8 +140,9 @@ const ProfilePage = () => {
     return (
       <div className="profile-page">
         <div className="profile-container">
-          <div className="loading-spinner">
-            Loading profile data{retryCount > 0 ? ` (Attempt ${retryCount}/${maxRetries})` : ''}...
+          <div className="profile-section">
+            <h2>Loading Profile</h2>
+            <p>Please wait while we retrieve the profile data...</p>
           </div>
         </div>
       </div>

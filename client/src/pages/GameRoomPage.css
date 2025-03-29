@@ -1,7 +1,11 @@
+@import '../styles/theme.css';
+
 .game-room {
     max-width: 1200px;
     margin: 0 auto;
     padding: 20px;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
   }
   
   .game-header {
@@ -15,8 +19,9 @@
     font-size: 18px;
     font-weight: bold;
     padding: 8px 16px;
-    background-color: #f0f0f0;
+    background-color: var(--bg-secondary);
     border-radius: 4px;
+    color: var(--text-primary);
   }
   
   .waiting-room {
@@ -26,17 +31,17 @@
   }
   
   .player-list {
-    background-color: white;
+    background-color: var(--bg-primary);
     border-radius: 8px;
     padding: 20px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 2px 4px var(--shadow-color);
   }
   
   .player-item {
     display: flex;
     align-items: center;
     padding: 10px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--border-color);
   }
   
   .player-item:last-child {
@@ -47,7 +52,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background-color: #3498db;
+    background-color: var(--primary-color);
     color: white;
     display: flex;
     align-items: center;
@@ -59,13 +64,24 @@
   .player-name {
     flex: 1;
     font-weight: bold;
+    color: var(--text-primary);
   }
   
   .player-status {
-    padding: 4px 8px;
-    border-radius: 4px;
-    background-color: #f0f0f0;
-    font-size: 14px;
+    font-size: 0.9rem;
+    padding: 3px 8px;
+    border-radius: 12px;
+    display: inline-block;
+  }
+  
+  .player-status.ready {
+    background-color: #2ecc71;
+    color: white;
+  }
+  
+  .player-status.not-ready {
+    background-color: #e74c3c;
+    color: white;
   }
   
   .room-actions {
@@ -111,10 +127,10 @@
   }
   
   .game-board {
-    background-color: white;
+    background-color: var(--bg-primary);
     border-radius: 8px;
     padding: 20px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 2px 4px var(--shadow-color);
     min-height: 400px;
   }
   
@@ -149,18 +165,18 @@
   }
   
   .status-badge {
-    background-color: #f8f9fa;
+    background-color: var(--bg-secondary);
     padding: 8px 16px;
     border-radius: 20px;
     font-weight: 500;
-    color: #2c3e50;
+    color: var(--text-primary);
   }
   
   .countdown {
     font-size: 3rem;
     font-weight: bold;
-    color: #e74c3c;
-    background-color: #f8f9fa;
+    color: var(--danger-color);
+    background-color: var(--bg-secondary);
     width: 80px;
     height: 80px;
     border-radius: 50%;
@@ -189,16 +205,17 @@
   
   .players-section {
     flex: 1;
-    background-color: white;
+    background-color: var(--card-bg);
     border-radius: 8px;
     padding: 20px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 2px 4px var(--shadow-color);
+    border: 1px solid var(--border-color);
   }
   
   .players-section h2 {
     margin-top: 0;
     margin-bottom: 20px;
-    color: #2c3e50;
+    color: var(--text-primary);
     font-size: 1.5rem;
   }
   
@@ -212,7 +229,7 @@
     display: flex;
     align-items: center;
     padding: 15px;
-    background-color: #f8f9fa;
+    background-color: var(--bg-secondary);
     border-radius: 8px;
     transition: transform 0.2s;
     margin-bottom: 10px;
@@ -230,7 +247,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: #3498db;
+    background-color: var(--primary-color);
     color: white;
     border-radius: 50%;
   }
@@ -242,31 +259,14 @@
   .player-name {
     font-weight: bold;
     font-size: 1.1rem;
-    color: #2c3e50;
+    color: var(--text-primary);
     margin-bottom: 5px;
   }
   
   .player-rating {
     font-size: 0.9rem;
-    color: #7f8c8d;
+    color: var(--text-tertiary);
     margin-bottom: 5px;
-  }
-  
-  .player-status {
-    font-size: 0.9rem;
-    padding: 3px 8px;
-    border-radius: 12px;
-    display: inline-block;
-  }
-  
-  .player-status.ready {
-    background-color: #2ecc71;
-    color: white;
-  }
-  
-  .player-status.not-ready {
-    background-color: #e74c3c;
-    color: white;
   }
   
   .room-info-section {
@@ -277,30 +277,30 @@
   }
   
   .room-code-container {
-    background-color: white;
+    background-color: var(--bg-primary);
     border-radius: 8px;
     padding: 20px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    box-shadow: 0 2px 4px var(--shadow-color);
     text-align: center;
   }
   
   .room-code-container h3 {
     margin-top: 0;
     margin-bottom: 15px;
-    color: #2c3e50;
+    color: var(--text-primary);
     font-size: 1.2rem;
   }
   
   .room-code {
     font-size: 2.5rem;
     font-weight: bold;
-    color: #3498db;
+    color: var(--primary-color);
     margin: 15px 0;
     letter-spacing: 2px;
   }
   
   .copy-button {
-    background-color: #3498db;
+    background-color: var(--primary-color);
     color: white;
     border: none;
     padding: 8px 16px;
@@ -316,11 +316,11 @@
   }
   
   .copy-button:hover {
-    background-color: #2980b9;
+    background-color: var(--primary-hover);
   }
   
   .copy-button.copied {
-    background-color: #2ecc71;
+    background-color: var(--success-color);
   }
   
   .copy-icon {
@@ -368,19 +368,19 @@
   }
   
   .ready-button {
-    background-color: #f8f9fa;
-    color: #2c3e50;
-    border: 2px solid #3498db;
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 2px solid var(--primary-color);
   }
   
   .ready-button:hover {
-    background-color: #e9ecef;
+    background-color: var(--bg-tertiary);
   }
   
   .ready-button.ready-active {
-    background-color: #2ecc71;
+    background-color: var(--success-color);
     color: white;
-    border-color: #27ae60;
+    border-color: var(--success-hover);
   }
   
   .leave-button {
@@ -423,23 +423,26 @@
   
   .game-option-card {
     flex: 1;
-    background-color: white;
+    background-color: var(--card-bg);
     border-radius: 8px;
     padding: 20px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 2px 4px var(--shadow-color);
     max-width: calc(50% - 10px);
+    border: 1px solid var(--border-color);
   }
   
   .room-code-input {
     width: 100%;
     max-width: 250px;
     padding: 12px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--input-border);
     border-radius: 4px;
     margin-bottom: 20px;
     font-size: 16px;
     margin: 0 auto 20px;
     display: block;
+    background-color: var(--input-bg);
+    color: var(--input-text);
   }
   
   @media (max-width: 768px) {
@@ -455,7 +458,7 @@
   .countdown-display {
     font-size: 2rem;
     font-weight: bold;
-    color: #4a90e2;
+    color: var(--primary-color);
     animation: pulse 1s infinite;
   }
   
@@ -490,31 +493,32 @@
     100% { transform: scale(1); }
   }
   
-  /* Stylish loading screen */
-  .game-room-loading {
+  /* Game room loading and leaving screens */
+  .game-room-loading, .leaving-game-container {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     height: 70vh;
-    text-align: center;
-    padding: 2rem;
-    background-color: #f8f9fa;
-    border-radius: 12px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    width: 100%;
     max-width: 600px;
     margin: 2rem auto;
+    text-align: center;
+    padding: 2rem;
+    background-color: var(--card-bg);
+    border-radius: 12px;
+    box-shadow: 0 4px 20px var(--shadow-color);
+    border: 1px solid var(--border-color);
   }
   
-  .game-room-loading h2 {
-    color: #3498db;
+  .game-room-loading h2, .leaving-game-container h2 {
+    color: var(--primary-color);
     font-size: 2.2rem;
     margin-bottom: 1.5rem;
-    animation: pulse 2s infinite;
   }
   
-  .game-room-loading p {
-    color: #7f8c8d;
+  .game-room-loading p, .leaving-game-container p {
+    color: var(--text-secondary);
     font-size: 1.2rem;
     margin-bottom: 2rem;
   }
@@ -523,9 +527,9 @@
   .loading-spinner {
     width: 60px;
     height: 60px;
-    border: 5px solid rgba(52, 152, 219, 0.2);
+    border: 5px solid var(--bg-tertiary);
     border-radius: 50%;
-    border-top-color: #3498db;
+    border-top-color: var(--primary-color);
     animation: spin 1s ease-in-out infinite;
     margin-bottom: 2rem;
   }
@@ -534,55 +538,72 @@
     to { transform: rotate(360deg); }
   }
   
-  @keyframes pulse {
-    0% { opacity: 0.8; }
-    50% { opacity: 1; }
-    100% { opacity: 0.8; }
-  }
-  
-  /* Stylish leave button */
-  .leave-button {
-    padding: 12px 24px;
-    border: none;
-    border-radius: 8px;
-    font-size: 1rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    position: relative;
-    overflow: hidden;
-    min-width: 140px;
-    background-color: #e74c3c;
-    color: white;
-  }
-  
-  .leave-button:hover {
-    background-color: #c0392b;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  }
-  
-  .leave-button:disabled {
-    background-color: #e57373;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
-    opacity: 0.8;
-  }
-  
-  .leave-button.leaving {
-    background-color: #95a5a6;
-    cursor: not-allowed;
-  }
-  
   /* Animated dots for "Leaving Game..." */
   .dot-animation::after {
     content: '';
     animation: dots 1.5s infinite;
+    color: var(--text-secondary);
   }
   
   @keyframes dots {
     0%, 20% { content: '.'; }
     40% { content: '..'; }
     60%, 100% { content: '...'; }
+  }
+
+  /* Fix submission history text colors */
+  .submission-time {
+    color: #e74c3c;
+    font-family: monospace;
+  }
+
+  .submission-words {
+    color: #e74c3c;
+  }
+
+  .submission-result {
+    color: #e74c3c;
+  }
+
+  /* Fix game history failed status */
+  .failed-result {
+    color: #e74c3c !important;
+    font-weight: bold;
+  }
+
+  /* Fix game history submission items */
+  .submission-item .submission-time {
+    color: #e74c3c;
+    font-family: monospace;
+  }
+
+  .submission-item.incorrect {
+    color: #e74c3c;
+  }
+
+  /* Fix game status indicators */
+  .status-failed, .status-failed span {
+    color: #e74c3c !important;
+  }
+
+  /* Make sure the FAILED text in game history is visible */
+  .game-history-item .failed {
+    color: #e74c3c !important;
+  }
+
+  /* Ensure border color has enough contrast in dark mode */
+  body.dark-mode .players-section {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background-color: #1e1e1e; /* Slightly lighter than black background */
+  }
+
+  /* Fix player card background in dark mode */
+  body.dark-mode .player-card {
+    background-color: #2a2a2a; /* Even lighter than the container */
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Fix individual player items border in dark mode */
+  body.dark-mode .player-item {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
   }

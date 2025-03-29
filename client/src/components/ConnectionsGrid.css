@@ -1,3 +1,5 @@
+@import '../styles/theme.css';
+
 .connections-grid {
   display: flex;
   flex-direction: column;
@@ -10,6 +12,7 @@
   font-size: 1.2rem;
   font-weight: bold;
   text-align: center;
+  color: var(--text-primary);
 }
 
 .completed-groups {
@@ -21,17 +24,19 @@
 .completed-group {
   padding: 0.75rem;
   border-radius: 8px;
-  color: white;
+  color: black;
 }
 
 .group-category {
   font-weight: bold;
   text-align: center;
   margin-bottom: 0.5rem;
+  color: black;
 }
 
 .group-words {
   text-align: center;
+  color: black;
 }
 
 .word-grid {
@@ -42,23 +47,24 @@
 
 .word-tile {
   padding: 1rem 0.5rem;
-  background-color: #f0f0f0;
-  border: 2px solid #ddd;
+  background-color: var(--bg-secondary);
+  border: 2px solid var(--border-color);
   border-radius: 4px;
   font-weight: bold;
   text-align: center;
   cursor: pointer;
   transition: all 0.2s;
+  color: var(--text-primary);
 }
 
 .word-tile:hover:not(:disabled) {
-  background-color: #e0e0e0;
+  background-color: var(--bg-tertiary);
 }
 
 .word-tile.selected {
-  background-color: #3498db;
+  background-color: var(--primary-color);
   color: white;
-  border-color: #2980b9;
+  border-color: var(--primary-hover);
 }
 
 .word-tile:disabled {
@@ -81,25 +87,25 @@
 }
 
 .shuffle-button {
-  background-color: #f39c12;
+  background-color: var(--secondary-color);
   color: white;
 }
 
 .shuffle-button:hover {
-  background-color: #e67e22;
+  background-color: var(--secondary-hover);
 }
 
 .submit-button {
-  background-color: #2ecc71;
+  background-color: var(--success-color);
   color: white;
 }
 
 .submit-button:hover:not(:disabled) {
-  background-color: #27ae60;
+  background-color: var(--success-hover);
 }
 
 .submit-button:disabled {
-  background-color: #95a5a6;
+  background-color: var(--text-tertiary);
   cursor: not-allowed;
 } 
 

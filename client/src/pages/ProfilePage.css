@@ -1,13 +1,16 @@
+@import '../styles/theme.css';
+
 .profile-page {
   max-width: 800px;
   margin: 0 auto;
   padding: 2rem;
+  background-color: var(--bg-primary);
 }
 
 .profile-container {
-  background-color: white;
+  background-color: var(--bg-secondary);
   border-radius: 8px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 6px var(--shadow-color);
   overflow: hidden;
 }
 
@@ -15,8 +18,8 @@
   display: flex;
   align-items: center;
   padding: 2rem;
-  background-color: #f8f9fa;
-  border-bottom: 1px solid #dee2e6;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .profile-avatar {
@@ -34,7 +37,7 @@
   width: 100px;
   height: 100px;
   border-radius: 50%;
-  background-color: #3498db;
+  background-color: var(--primary-color);
   color: white;
   display: flex;
   justify-content: center;
@@ -45,10 +48,11 @@
 
 .profile-info h1 {
   margin: 0 0 0.5rem 0;
+  color: var(--text-primary);
 }
 
 .profile-email {
-  color: #6c757d;
+  color: var(--text-tertiary);
   margin: 0 0 0.5rem 0;
 }
 
@@ -61,11 +65,12 @@
   display: flex;
   justify-content: space-around;
   padding: 1.5rem;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .stat-card {
   text-align: center;
+  color: var(--text-primary);
 }
 
 .stat-value {
@@ -75,7 +80,7 @@
 }
 
 .stat-label {
-  color: #6c757d;
+  color: var(--text-secondary);
 }
 
 .profile-section {
@@ -85,7 +90,7 @@
 .profile-section h2 {
   margin-top: 0;
   margin-bottom: 1rem;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: 1px solid var(--border-color);
   padding-bottom: 0.5rem;
 }
 
@@ -95,7 +100,7 @@
 
 .empty-state {
   text-align: center;
-  color: #6c757d;
+  color: var(--text-secondary);
   padding: 2rem;
 }
 
@@ -107,6 +112,31 @@
   margin-right: 1rem;
 }
 
+/* Loading state - remove or modify this to remove the loading circle */
+.loading-spinner {
+  text-align: center;
+  padding: 2rem;
+  color: var(--text-secondary);
+  /* Remove any animation or spinner styles here */
+}
+
+/* Error message */
+.error-message {
+  text-align: center;
+  padding: 2rem;
+  color: var(--danger-color);
+}
+
+.retry-button {
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
 /* Game History Styles */
 .game-history-list {
   display: flex;
@@ -116,23 +146,25 @@
 }
 
 .game-history-item {
-  background-color: #f8f9fa;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
+  margin-bottom: 10px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
 }
 
 .game-header {
   display: flex;
   align-items: center;
-  padding: 16px;
+  padding: 12px 15px;
   cursor: pointer;
-  background-color: #f8f9fa;
-  border-bottom: 1px solid #dee2e6;
+  background-color: var(--bg-primary);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .game-date {
-  color: #6c757d;
+  color: var(--text-secondary);
   font-size: 0.9rem;
   width: 30%;
 }
@@ -143,18 +175,18 @@
 }
 
 .solved-result {
-  color: #2c7;
+  color: var(--success-color);
   font-weight: bold;
 }
 
 .failed-result {
-  color: #e55;
+  color: var(--danger-color);
   font-weight: bold;
 }
 
 .game-stats {
   width: 45%;
-  color: #6c757d;
+  color: var(--text-secondary);
   font-size: 0.9rem;
   display: flex;
   gap: 8px;
@@ -164,11 +196,19 @@
   width: 10%;
   text-align: right;
   font-size: 16px;
-  color: #666;
+  color: var(--text-secondary);
+  margin-left: auto;
+}
+
+.game-details {
+  background-color: var(--bg-tertiary);
+  padding: 10px;
+  margin-top: 5px;
+  border-radius: 4px;
 }
 
 .submission-container {
-  background-color: #fff;
+  background-color: var(--bg-secondary);
   padding: 16px;
   border-radius: 0 0 8px 8px;
 }
@@ -177,20 +217,23 @@
   margin-top: 0;
   margin-bottom: 12px;
   font-size: 16px;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .submission-list {
   list-style: none;
   padding: 0;
   margin: 0;
+  max-height: 200px;
+  overflow-y: auto;
 }
 
 .submission-item {
   display: flex;
   padding: 8px 5px;
-  border-bottom: 1px solid #eee;
-  font-size: 14px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.9rem;
+  color: var(--text-primary);
   align-items: center;
 }
 
@@ -214,11 +257,11 @@
 }
 
 .submission-item.correct {
-  color: #2c7;
+  color: var(--success-color);
 }
 
 .submission-item.incorrect {
-  color: #e55;
+  color: var(--danger-color);
 }
 
 /* Responsive adjustments */
@@ -243,75 +286,4 @@
     width: 100%;
     margin-top: 8px;
   }
-}
-
-/* Add these styles to your existing ProfilePage.css */
-
-.game-header {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  padding: 10px;
-}
-
-.expand-icon {
-  margin-left: auto;
-  font-size: 12px;
-  color: #666;
-}
-
-.game-details {
-  background-color: #f8f8f8;
-  padding: 10px;
-  margin-top: 5px;
-  border-radius: 4px;
-}
-
-.game-details h4 {
-  margin-top: 0;
-  margin-bottom: 10px;
-  font-size: 14px;
-  color: #555;
-}
-
-.submission-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.submission-item {
-  display: flex;
-  padding: 5px;
-  border-bottom: 1px solid #eee;
-  font-size: 0.9rem;
-}
-
-.submission-item:last-child {
-  border-bottom: none;
-}
-
-.submission-time {
-  width: 80px;
-  font-family: monospace;
-}
-
-.submission-words {
-  flex: 1;
-  margin: 0 10px;
-}
-
-.submission-result {
-  width: 120px;
-  text-align: right;
-}
-
-.submission-item.correct {
-  color: #2c7;
-}
-
-.submission-item.incorrect {
-  color: #e55;
 } 

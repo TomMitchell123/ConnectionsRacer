@@ -1,5 +1,7 @@
+@import '../styles/theme.css';
+
 .player-list {
-  background-color: #f8f9fa;
+  background-color: var(--bg-secondary);
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 1.5rem;
@@ -9,12 +11,13 @@
   margin-top: 0;
   margin-bottom: 1rem;
   text-align: center;
+  color: var(--text-primary);
 }
 
 .player-list.empty {
   text-align: center;
   padding: 2rem;
-  color: #6c757d;
+  color: var(--text-tertiary);
 }
 
 .player-list ul {
@@ -28,7 +31,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .player-item:last-child {
@@ -37,6 +40,7 @@
 
 .player-name {
   font-weight: bold;
+  color: var(--text-primary);
 }
 
 .player-stats {
@@ -58,13 +62,13 @@
 .progress-bar {
   width: 100px;
   height: 10px;
-  background-color: #e9ecef;
+  background-color: var(--bg-tertiary);
   border-radius: 5px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background-color: #28a745;
+  background-color: var(--success-color);
   transition: width 0.3s ease;
 } 

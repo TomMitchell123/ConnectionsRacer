@@ -44,7 +44,8 @@ const PlayerSchema = new mongoose.Schema({
       enum: ['correct', 'incorrect'],
       default: 'incorrect'
     },
-    categoryName: String
+    categoryName: String,
+    oneAway: Boolean
   }]
 });
 
@@ -62,6 +63,18 @@ const GroupSchema = new mongoose.Schema({
     enum: ['easy', 'medium', 'hard'],
     default: 'medium'
   }
+});
+
+const submissionSchema = new mongoose.Schema({
+  words: [String],
+  time: Date,
+  result: {
+    type: String,
+    enum: ['correct', 'incorrect'],
+    default: 'incorrect'
+  },
+  categoryName: String,
+  oneAway: Boolean
 });
 
 const GameSchema = new mongoose.Schema({
@@ -140,7 +153,8 @@ const GameSchema = new mongoose.Schema({
         enum: ['correct', 'incorrect'],
         default: 'incorrect'
       },
-      categoryName: String
+      categoryName: String,
+      oneAway: Boolean
     }]
   }],
   connectionGroups: [GroupSchema],

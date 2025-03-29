@@ -360,7 +360,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       // Add a listener for game completion to clear localStorage
       socket.on('game_completed', () => {
         localStorage.removeItem(`shuffle-${roomId}`);
-        localStorage.removeItem(`foundGroups-${roomId}`);
       });
     };
   }, [socket, roomId, categoryColors, currentPlayerId, isInitialized]);
@@ -505,15 +504,39 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     // Set a leaving state to trigger the loading screen
     setIsLeaving(true);
     
-    // Use the same leaveGame function that the Leave Game button uses
-    const success = await leaveGame();
-    
-    // Only navigate if the leave was successful
-    if (success) {
-      // Navigate back to the home page
+    try {
+      // Use the same leaveGame function that the Leave Game button uses
+      const success = await leaveGame();
+      
+      // Only navigate if the leave was successful
+      if (success) {
+        // Navigate back to the home page
+        navigate('/');
+      } else {
+        // If leaveGame fails but we still want to exit, force navigation
+        console.log("Couldn't properly leave game, forcing navigation");
+        
+        // Clear any local storage related to this game
+        const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
+
+        localStorage.removeItem(`shuffle-${roomId}`);
+        localStorage.removeItem(`submissions-${roomId}`);
+        localStorage.removeItem(`timer-start-${roomId}`);
+
+        // If we had foundGroups, restore them
+        if (savedFoundGroups) {
+          localStorage.setItem(`foundGroups-${roomId}`, savedFoundGroups);
+        }
+        
+        // Navigate anyway
+        navigate('/');
+      }
+    } catch (error) {
+      console.error("Error leaving game:", error);
+      // Force navigation on error
       navigate('/');
-    } else {
-      // Reset the leaving state if unsuccessful
+    } finally {
+      // Reset the leaving state if we're still on this page
       setIsLeaving(false);
     }
   };
@@ -560,14 +583,35 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   
   // Add this to your useEffect that initializes the component
   useEffect(() => {
-    // Load submission history from localStorage
-    const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
-    if (savedSubmissions) {
-      setSubmissionHistory(JSON.parse(savedSubmissions));
+    // When the component mounts, request the latest game state from the server
+    if (socket && roomId) {
+      socket.emit('get_game_state', { roomId });
     }
     
-    // Rest of your existing code...
-  }, [roomId]);
+    // Only use localStorage as a fallback if server data isn't available
+    const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
+    if (savedFoundGroups && foundGroups.length === 0) {
+      try {
+        setFoundGroups(JSON.parse(savedFoundGroups));
+      } catch (error) {
+        console.error("Error parsing saved found groups:", error);
+      }
+    }
+    
+    // Try to load submission history from localStorage
+    const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
+    if (savedSubmissions) {
+      try {
+        const parsedSubmissions = JSON.parse(savedSubmissions);
+        if (Array.isArray(parsedSubmissions)) {
+          console.log('Initializing submission history from localStorage:', parsedSubmissions);
+          setSubmissionHistory(parsedSubmissions);
+        }
+      } catch (error) {
+        console.error('Error parsing saved submissions:', error);
+      }
+    }
+  }, [roomId, socket, foundGroups.length]);
   
   // Format time in MM:SS.T format
   const formatTime = (seconds) => {
@@ -579,6 +623,68 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     
     return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
   };
+  
+  // Add this to your useEffect that handles socket events
+  useEffect(() => {
+    if (!socket) return;
+    
+    // Listen for game state updates
+    socket.on('game_state', (data) => {
+      if (data.roomId === roomId) {
+        console.log('Received game state:', data);
+        
+        // Find the current player in the game data
+        const currentPlayer = data.game.players.find(player => {
+          if (isGuest) {
+            return player.guestId === currentPlayerId;
+          } else {
+            return player.userId === currentPlayerId;
+          }
+        });
+        
+        // If we found the current player and they have submissions, update the submission history
+        if (currentPlayer && currentPlayer.submissions && currentPlayer.submissions.length > 0) {
+          console.log('Loading submissions from game state:', currentPlayer.submissions);
+          
+          // Format the submissions to match our client-side format
+          const formattedSubmissions = currentPlayer.submissions.map(sub => ({
+            words: sub.words,
+            time: sub.elapsedSeconds || 0,
+            timestamp: sub.time,
+            result: sub.result,
+            categoryName: sub.categoryName,
+            oneAway: sub.oneAway
+          }));
+          
+          setSubmissionHistory(formattedSubmissions);
+          
+          // Also update localStorage
+          localStorage.setItem(`submissions-${roomId}`, JSON.stringify(formattedSubmissions));
+        } else {
+          // Try to load from localStorage as a fallback
+          const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
+          if (savedSubmissions) {
+            try {
+              const parsedSubmissions = JSON.parse(savedSubmissions);
+              if (Array.isArray(parsedSubmissions) && parsedSubmissions.length > 0) {
+                console.log('Loading submissions from localStorage:', parsedSubmissions);
+                setSubmissionHistory(parsedSubmissions);
+              }
+            } catch (error) {
+              console.error('Error parsing saved submissions:', error);
+            }
+          }
+        }
+      }
+    });
+    
+    // ... other socket event handlers
+    
+    return () => {
+      socket.off('game_state');
+      // ... other cleanup
+    };
+  }, [socket, roomId, currentPlayerId, isGuest]);
   
   if (isLeaving) {
     return (

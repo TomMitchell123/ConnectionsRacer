@@ -1,3 +1,48 @@
+/* Add these dark mode variables at the top of your file */
+:root {
+  /* Light mode (default) variables */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8f9fa;
+  --bg-tertiary: #e9ecef;
+  --text-primary: #2c3e50;
+  --text-secondary: #555;
+  --text-tertiary: #7f8c8d;
+  --border-color: #ddd;
+  --shadow-color: rgba(0, 0, 0, 0.1);
+  --primary-color: #3498db;
+  --primary-hover: #2980b9;
+  --secondary-color: #f8f9fa;
+  --secondary-hover: #e9ecef;
+  --success-color: #4caf50;
+  --success-hover: #3d8b40;
+  --danger-color: #f8d7da;
+  --danger-text: #721c24;
+  --info-color: #d1ecf1;
+  --info-text: #0c5460;
+}
+
+/* Dark mode variables */
+.dark-mode {
+  --bg-primary: #121212;
+  --bg-secondary: #1e1e1e;
+  --bg-tertiary: #2d2d2d;
+  --text-primary: #e0e0e0;
+  --text-secondary: #b0b0b0;
+  --text-tertiary: #909090;
+  --border-color: #444;
+  --shadow-color: rgba(0, 0, 0, 0.3);
+  --primary-color: #2980b9;
+  --primary-hover: #3498db;
+  --secondary-color: #2d2d2d;
+  --secondary-hover: #3d3d3d;
+  --success-color: #3d8b40;
+  --success-hover: #4caf50;
+  --danger-color: #5c2329;
+  --danger-text: #f8d7da;
+  --info-color: #0c3c44;
+  --info-text: #d1ecf1;
+}
+
 .home-page {
   display: flex;
   flex-direction: column;
@@ -5,6 +50,8 @@
   padding: 40px 20px;
   max-width: 1200px;
   margin: 0 auto;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 .home-container {
@@ -13,6 +60,7 @@
   margin: 0 auto;
   padding: 20px;
   text-align: center;
+  background-color: var(--bg-primary);
 }
 
 .home-header {
@@ -22,12 +70,12 @@
 .home-header h1 {
   font-size: 2.5rem;
   margin-bottom: 10px;
-  color: #2c3e50;
+  color: var(--text-primary);
 }
 
 .home-header h2 {
   font-size: 1.2rem;
-  color: #555;
+  color: var(--text-secondary);
   margin-bottom: 20px;
 }
 
@@ -39,17 +87,17 @@
 }
 
 .option-card {
-  background-color: #f8f9fa;
+  background-color: var(--bg-secondary);
   border-radius: 8px;
   padding: 25px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 5px var(--shadow-color);
   margin-bottom: 20px;
 }
 
 .option-card h2 {
   margin-top: 0;
   margin-bottom: 20px;
-  color: #2c3e50;
+  color: var(--text-primary);
   font-size: 1.5rem;
 }
 
@@ -70,7 +118,7 @@
 
 .form-check-label {
   font-size: 1rem;
-  color: #333;
+  color: var(--text-primary);
   cursor: pointer;
 }
 
@@ -95,7 +143,7 @@
 }
 
 .checkbox-container label:hover {
-  background-color: #e9ecef;
+  background-color: var(--bg-tertiary);
 }
 
 .checkbox-container input[type="checkbox"] {
@@ -109,15 +157,17 @@
   width: 100%;
   max-width: 250px;
   padding: 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   margin: 0 auto 20px;
   font-size: 16px;
   display: block;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 .primary-button {
-  background-color: #3498db;
+  background-color: var(--primary-color);
   color: white;
   border: none;
   border-radius: 4px;
@@ -131,7 +181,7 @@
 }
 
 .primary-button:hover {
-  background-color: #2980b9;
+  background-color: var(--primary-hover);
 }
 
 /* How to Play section */
@@ -141,7 +191,7 @@
 
 .how-to-play h2 {
   margin-bottom: 25px;
-  color: #2c3e50;
+  color: var(--text-primary);
   text-align: center;
   font-size: 1.8rem;
 }
@@ -153,11 +203,11 @@
 }
 
 .step-card {
-  background-color: #f8f9fa;
+  background-color: var(--bg-secondary);
   border-radius: 8px;
   padding: 20px;
   flex: 1;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 5px var(--shadow-color);
   text-align: center;
 }
 
@@ -178,29 +228,29 @@
 .step-card h3 {
   margin-top: 0;
   margin-bottom: 10px;
-  color: #2c3e50;
+  color: var(--text-primary);
 }
 
 .step-card p {
-  color: #555;
+  color: var(--text-secondary);
   font-size: 14px;
 }
 
 /* Auth prompt for non-logged in users */
 .auth-prompt {
-  background-color: #f8f9fa;
+  background-color: var(--bg-secondary);
   border-radius: 8px;
   padding: 30px;
   margin: 0 auto 40px;
   max-width: 500px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 5px var(--shadow-color);
   text-align: center;
 }
 
 .auth-prompt h3 {
   margin-top: 0;
   margin-bottom: 20px;
-  color: #2c3e50;
+  color: var(--text-primary);
   font-size: 1.2rem;
 }
 
@@ -233,14 +283,14 @@
 }
 
 .btn-secondary {
-  background-color: #f8f9fa;
-  color: #333;
-  border-color: #ddd;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border-color: var(--border-color);
 }
 
 .btn-secondary:hover {
-  background-color: #e9ecef;
-  border-color: #ced4da;
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-color);
 }
 
 /* Responsive styles */
@@ -336,10 +386,10 @@
 
 .game-option-card {
   flex: 1;
-  background-color: white;
+  background-color: var(--bg-primary);
   border-radius: 8px;
   padding: 25px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 4px var(--shadow-color);
   display: flex;
   flex-direction: column;
   height: 200px;
@@ -348,7 +398,7 @@
 .game-option-card h2 {
   margin-top: 0;
   margin-bottom: 20px;
-  color: #2c3e50;
+  color: var(--text-primary);
   font-size: 1.5rem;
 }
 
@@ -364,13 +414,13 @@
   display: flex;
   align-items: center;
   padding: 8px 12px;
-  background-color: #f8f9fa;
+  background-color: var(--bg-secondary);
   border-radius: 4px;
   transition: background-color 0.2s;
 }
 
 .form-check:hover {
-  background-color: #e9ecef;
+  background-color: var(--bg-tertiary);
 }
 
 .form-check-input {
@@ -380,24 +430,14 @@
   accent-color: #3498db;
 }
 
-/* Adjust room code input */
-.room-code-input {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  margin-bottom: 20px;
-  font-size: 16px;
-}
-
 /* Guest note styling */
 .guest-note {
-  background-color: #f8f9fa;
+  background-color: var(--bg-secondary);
   padding: 15px;
   border-radius: 6px;
   margin: 15px 0;
   font-size: 0.95rem;
-  color: #495057;
+  color: var(--text-secondary);
   border-left: 4px solid #f39c12;
   text-align: center;
 }
@@ -411,22 +451,22 @@
 }
 
 .alert-danger {
-  background-color: #f8d7da;
-  color: #721c24;
-  border: 1px solid #f5c6cb;
+  background-color: var(--danger-color);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-color);
 }
 
 .alert-info {
-  background-color: #d1ecf1;
-  color: #0c5460;
-  border: 1px solid #bee5eb;
+  background-color: var(--info-color);
+  color: var(--info-text);
+  border: 1px solid var(--info-color);
 }
 
 /* Add this to the HomePage.css file */
 .auth-container {
-  background-color: white;
+  background-color: var(--bg-primary);
   border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 10px var(--shadow-color);
   padding: 30px;
   margin: 30px auto;
   max-width: 500px;
@@ -452,9 +492,9 @@
 }
 
 .alert-danger {
-  background-color: #f8d7da;
-  color: #721c24;
-  border: 1px solid #f5c6cb;
+  background-color: var(--danger-color);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-color);
 }
 
 /* Responsive adjustments */
@@ -478,16 +518,16 @@
 
 .public-games-section h2 {
   margin-bottom: 20px;
-  color: #2c3e50;
+  color: var(--text-primary);
   text-align: center;
   font-size: 1.8rem;
 }
 
 .public-games-list {
-  background-color: white;
+  background-color: var(--bg-primary);
   border-radius: 8px;
   padding: 20px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 5px var(--shadow-color);
 }
 
 .public-games-table {
@@ -500,7 +540,8 @@
 .public-games-table td {
   text-align: left;
   padding: 12px 15px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
 }
 
 .public-games-table th:nth-child(1),
@@ -548,14 +589,14 @@
 .no-games-message {
   text-align: center;
   padding: 20px;
-  color: #777;
+  color: var(--text-tertiary);
   font-style: italic;
 }
 
 .refresh-button {
-  background-color: #f8f9fa;
-  color: #555;
-  border: 1px solid #ddd;
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 8px 12px;
   font-size: 14px;
@@ -567,19 +608,20 @@
 }
 
 .refresh-button:hover {
-  background-color: #e9ecef;
+  background-color: var(--bg-tertiary);
 }
 
 /* Active Game Banner */
 .active-game-banner {
-  background-color: #f0f8ff;
-  border: 1px solid #4a90e2;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--primary-color);
   border-radius: 8px;
   padding: 15px;
   margin: 20px 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  color: var(--text-primary);
 }
 
 .return-game-button {
@@ -611,5 +653,5 @@
   padding: 8px 16px;
   border-radius: 4px;
   font-weight: 500;
-  color: #6c757d;
+  color: var(--text-secondary);
 }

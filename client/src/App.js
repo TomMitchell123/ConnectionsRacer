@@ -11,7 +11,6 @@ import ProfilePage from './pages/ProfilePage';
 import LeaderboardPage from './pages/LeaderboardPage';
 import Navbar from './components/Navbar';
 import './App.css';
-
 // Get the base URL from the homepage in package.json
 const basename = process.env.PUBLIC_URL || '';
 

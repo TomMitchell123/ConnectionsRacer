@@ -25,6 +25,21 @@
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
     <title>Connections Racer - Race to solve word connections puzzles!</title>
+    <!-- Add this script in the <head> section, before any other scripts -->
+    <script>
+      // Check for dark mode preference in localStorage
+      const darkModeEnabled = localStorage.getItem('darkMode') === 'true';
+      
+      // Apply dark mode class immediately if enabled
+      if (darkModeEnabled) {
+        document.documentElement.classList.add('dark-mode');
+        document.body.classList.add('dark-mode');
+      } else {
+        // Explicitly remove the classes if dark mode is disabled
+        document.documentElement.classList.remove('dark-mode');
+        document.body.classList.remove('dark-mode');
+      }
+    </script>
     <script type="text/javascript">
       // Single Page Apps for GitHub Pages
       // MIT License

@@ -74,7 +74,7 @@ const GameResults = ({ results }) => {
                     {player.submissions.map((submission, subIndex) => (
                       <li key={subIndex} className={`submission-item ${submission.result || ''}`}>
                         <div className="submission-time">
-                          {formatSubmissionTime(submission.time)}
+                          {submission.formattedTime || formatSubmissionTime(submission.elapsedSeconds)}
                         </div>
                         <div className="submission-words">
                           {submission.words.join(', ')}

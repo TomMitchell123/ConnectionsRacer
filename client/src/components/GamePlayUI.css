@@ -1,3 +1,5 @@
+@import '../styles/theme.css';
+
 .game-play-container {
   display: flex;
   flex-direction: column;
@@ -17,27 +19,28 @@
 }
 
 .player-stat-card {
-  background-color: #f5f5f5;
+  background-color: var(--bg-secondary);
   border-radius: 8px;
   padding: 10px 15px;
   margin: 5px;
   min-width: 150px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 4px var(--shadow-color);
   transition: all 0.2s ease;
 }
 
 .player-stat-card.current-player {
-  border: 2px solid #3498db;
-  background-color: #eaf2f8;
+  border: 2px solid var(--primary-color);
+  background-color: var(--bg-tertiary);
 }
 
 .player-name {
   font-weight: bold;
   margin-bottom: 5px;
+  color: var(--text-primary);
 }
 
 .player-lives {
-  color: #e74c3c;
+  color: #e55;
   margin-bottom: 8px;
 }
 
@@ -69,7 +72,7 @@
 .found-group {
   padding: 12px;
   border-radius: 8px;
-  color: white;
+  color: black;
   text-align: center;
 }
 
@@ -77,10 +80,12 @@
   font-weight: bold;
   font-size: 18px;
   margin-bottom: 5px;
+  color: black;
 }
 
 .group-words {
   font-size: 16px;
+  color: black;
 }
 
 .word-grid-container {
@@ -97,8 +102,8 @@
 }
 
 .word-card {
-  background-color: #f0f0f0;
-  border: 2px solid #ddd;
+  background-color: var(--bg-secondary);
+  border: 2px solid var(--border-color);
   border-radius: 8px;
   padding: 20px;
   text-align: center;
@@ -110,19 +115,20 @@
   justify-content: center;
   align-items: center;
   min-height: 80px;
+  color: var(--text-primary);
 }
 
 .word-card:hover {
-  background-color: #e8e8e8;
+  background-color: var(--bg-tertiary);
   transform: translateY(-2px);
 }
 
 .word-card.selected {
-  background-color: #4a90e2;
+  background-color: var(--primary-color);
   color: white;
-  border-color: #2a70c2;
+  border-color: var(--primary-hover);
   transform: translateY(-3px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 8px var(--shadow-color);
 }
 
 .word-card.found {
@@ -134,7 +140,7 @@
   margin: 20px 0;
   text-align: center;
   font-size: 18px;
-  color: #555;
+  color: var(--text-secondary);
 }
 
 .game-controls {
@@ -154,32 +160,32 @@
 }
 
 .shuffle-button {
-  background-color: #f0f0f0;
-  border: 1px solid #ddd;
-  color: #555;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
 }
 
 .shuffle-button:hover {
-  background-color: #e0e0e0;
+  background-color: var(--bg-tertiary);
 }
 
 .submit-button {
-  background-color: #4caf50;
+  background-color: var(--success-color);
   border: none;
   color: white;
 }
 
 .submit-button:hover {
-  background-color: #45a049;
+  background-color: var(--success-hover);
 }
 
 .submit-button.disabled {
-  background-color: #cccccc;
+  background-color: var(--text-tertiary);
   cursor: not-allowed;
 }
 
 .submit-button.active {
-  background-color: #4caf50;
+  background-color: var(--success-color);
   cursor: pointer;
 }
 
@@ -198,7 +204,7 @@
 }
 
 .selected-word {
-  background-color: #4a90e2;
+  background-color: var(--primary-color);
   color: white;
   padding: 8px 15px;
   border-radius: 20px;
@@ -206,7 +212,7 @@
 }
 
 .submit-guess-button {
-  background-color: #4caf50;
+  background-color: var(--success-color);
   color: white;
   border: none;
   border-radius: 4px;
@@ -218,14 +224,14 @@
 }
 
 .submit-guess-button:hover {
-  background-color: #3d8b40;
+  background-color: var(--success-hover);
 }
 
 .loading-puzzle {
   text-align: center;
   padding: 40px;
   font-size: 18px;
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .countdown-overlay {
@@ -256,8 +262,8 @@
 .no-lives-message {
   margin-top: 20px;
   padding: 10px 15px;
-  background-color: #ffebee;
-  color: #c62828;
+  background-color: var(--danger-color);
+  color: var(--danger-text);
   border-radius: 4px;
   text-align: center;
   font-weight: bold;
@@ -279,9 +285,9 @@
 
 /* Make sure selected words stay visible during shake */
 .word-card.selected {
-  background-color: #3498db;
+  background-color: var(--primary-color);
   color: white;
-  border-color: #2980b9;
+  border-color: var(--primary-hover);
   transform: scale(1.05);
   transition: all 0.2s ease;
 }
@@ -299,8 +305,8 @@
   top: -40px;
   left: 0;
   right: 0;
-  background-color: #fff3cd;
-  color: #856404;
+  background-color: var(--warning-color);
+  color: black;
   padding: 8px 15px;
   text-align: center;
   font-weight: bold;
@@ -308,7 +314,7 @@
   z-index: 10;
   pointer-events: none;
   animation: fadeIn 0.3s ease-out;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  box-shadow: 0 2px 4px var(--shadow-color);
   width: fit-content;
   margin: 0 auto;
 }
@@ -326,21 +332,21 @@
   border-radius: 6px;
   cursor: pointer;
   font-weight: 500;
-  background-color: #6c757d;
+  background-color: var(--text-tertiary);
   color: white;
   border: none;
   transition: background-color 0.2s;
 }
 
 .back-to-lobby-button:hover {
-  background-color: #5a6268;
+  background-color: var(--text-secondary);
 }
 
 /* Add styling for the deselect button */
 .deselect-button {
-  background-color: #f8f9fa;
-  color: #495057;
-  border: 1px solid #ced4da;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 10px 15px;
   font-size: 16px;
@@ -349,12 +355,12 @@
 }
 
 .deselect-button:hover {
-  background-color: #e9ecef;
+  background-color: var(--bg-tertiary);
 }
 
 .deselect-button.active {
-  background-color: #e9ecef;
-  color: #212529;
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
 }
 
 .deselect-button.disabled {

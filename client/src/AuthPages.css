@@ -1,15 +1,18 @@
+@import './styles/theme.css';
+
 .auth-page {
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: calc(100vh - 60px);
   padding: 20px;
+  background-color: var(--bg-primary);
 }
 
 .auth-container {
-  background-color: #fff;
+  background-color: var(--bg-secondary);
   border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 10px var(--shadow-color);
   padding: 30px;
   width: 100%;
   max-width: 400px;
@@ -18,13 +21,13 @@
 
 .auth-container h1 {
   margin-bottom: 24px;
-  color: #2c3e50;
+  color: var(--text-primary);
   font-size: 28px;
 }
 
 .auth-error {
-  background-color: #f8d7da;
-  color: #721c24;
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
   padding: 10px;
   border-radius: 4px;
   margin-bottom: 20px;
@@ -43,27 +46,29 @@
   display: block;
   margin-bottom: 8px;
   font-weight: 500;
-  color: #2c3e50;
+  color: var(--text-primary);
 }
 
 .form-group input {
   width: 100%;
   padding: 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   font-size: 16px;
   transition: border-color 0.3s;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 .form-group input:focus {
-  border-color: #4a90e2;
+  border-color: var(--primary-color);
   outline: none;
 }
 
 .auth-button {
   width: 100%;
   padding: 12px;
-  background-color: #4a90e2;
+  background-color: var(--primary-color);
   color: white;
   border: none;
   border-radius: 4px;
@@ -74,7 +79,7 @@
 }
 
 .auth-button:hover {
-  background-color: #3a7bc8;
+  background-color: var(--primary-hover);
 }
 
 .auth-button:disabled {
@@ -92,19 +97,19 @@
 .auth-divider::after {
   content: "";
   flex: 1;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .auth-divider span {
   padding: 0 10px;
-  color: #777;
+  color: var(--text-tertiary);
   font-size: 14px;
 }
 
 .guest-button {
   width: 100%;
   padding: 12px;
-  background-color: #6c757d;
+  background-color: var(--text-tertiary);
   color: white;
   border: none;
   border-radius: 4px;
@@ -116,7 +121,7 @@
 }
 
 .guest-button:hover {
-  background-color: #5a6268;
+  background-color: var(--text-secondary);
 }
 
 .auth-links {
@@ -126,35 +131,35 @@
 
 .auth-links p {
   margin: 8px 0;
-  color: #555;
+  color: var(--text-secondary);
 }
 
 .auth-link {
-  color: #4a90e2;
+  color: var(--primary-color);
   text-decoration: none;
   font-weight: 500;
   transition: color 0.3s;
 }
 
 .auth-link:hover {
-  color: #3a7bc8;
+  color: var(--primary-hover);
   text-decoration: underline;
 }
 
 .auth-footer {
   margin-top: 20px;
   padding-top: 15px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--border-color);
 }
 
 .back-link {
-  color: #6c757d;
+  color: var(--text-tertiary);
   text-decoration: none;
   font-size: 14px;
   transition: color 0.3s;
 }
 
 .back-link:hover {
-  color: #5a6268;
+  color: var(--text-secondary);
   text-decoration: underline;
 } 

@@ -890,20 +890,42 @@ module.exports = (io) => {
         
         // Prepare found groups data for the current player
         const foundGroups = [];
-        
-        if (currentPlayer && currentPlayer.completedCategories && currentPlayer.completedCategories.length > 0) {
-          currentPlayer.completedCategories.forEach(categoryIndex => {
-            if (game.puzzle && game.puzzle.connections && game.puzzle.categories) {
-              const connection = game.puzzle.connections[categoryIndex];
-              const categoryWords = connection.map(index => game.puzzle.words[index]);
-              
-              foundGroups.push({
-                categoryIndex,
-                categoryName: game.puzzle.categories[categoryIndex],
-                words: categoryWords
-              });
-            }
-          });
+
+        if (currentPlayer && currentPlayer.completedCategories) {
+          // Make sure completedCategories exists and is an array before iterating
+          if (Array.isArray(currentPlayer.completedCategories) && currentPlayer.completedCategories.length > 0) {
+            currentPlayer.completedCategories.forEach(categoryIndex => {
+              if (game.puzzle && game.puzzle.connections && game.puzzle.categories) {
+                // Handle both string category names and numeric indices
+                let index = categoryIndex;
+                if (typeof categoryIndex === 'string') {
+                  // If it's a string (category name), find its index
+                  index = game.puzzle.categories.findIndex(c => c === categoryIndex);
+                  if (index === -1) return; // Skip if category name not found
+                }
+                
+                // Make sure the index is valid
+                if (index >= 0 && index < game.puzzle.connections.length) {
+                  const connection = game.puzzle.connections[index];
+                  if (Array.isArray(connection)) {
+                    const categoryWords = connection.map(wordIndex => {
+                      // Make sure the word index is valid
+                      if (wordIndex >= 0 && wordIndex < game.puzzle.words.length) {
+                        return game.puzzle.words[wordIndex];
+                      }
+                      return null;
+                    }).filter(word => word !== null);
+                    
+                    foundGroups.push({
+                      categoryIndex: index,
+                      categoryName: game.puzzle.categories[index],
+                      words: categoryWords
+                    });
+                  }
+                }
+              }
+            });
+          }
         }
         
         // Send the current game state to the client with properly formatted player data
@@ -929,6 +951,10 @@ module.exports = (io) => {
                 ).filter(idx => idx !== -1);
               }
               
+              // Check if this is the current player to include their submissions
+              const isCurrentPlayer = (socket.isGuest && player.guestId === socket.userId) || 
+                                     (!socket.isGuest && player.userId && player.userId.toString() === socket.userId);
+              
               return {
                 userId: player.userId ? (typeof player.userId === 'object' ? player.userId._id : player.userId) : null,
                 guestId: player.guestId,
@@ -936,7 +962,9 @@ module.exports = (io) => {
                 status: player.status,
                 isHost: player.isHost,
                 lives: typeof player.lives === 'number' ? player.lives : 4,
-                completedCategories: completedCats
+                completedCategories: completedCats,
+                // Include submissions if this is the current player
+                submissions: isCurrentPlayer ? (player.submissions || []) : []
               };
             }),
             foundGroups
@@ -989,7 +1017,7 @@ module.exports = (io) => {
         // Create a submission record with the current time
         const submission = {
           words: words,
-          time: new Date(), // Use current server time
+          time: new Date(),
           result: 'incorrect'
         };
         
@@ -1017,6 +1045,16 @@ module.exports = (io) => {
         
         console.log('Checking connection for words:', words);
         console.log('Against connections:', game.puzzle.connections);
+        
+        // If it's not valid but it's "one away", update the submission record
+        if (!isValidConnection.valid && isValidConnection.oneAway) {
+          // Find the submission we just added and update it with oneAway flag
+          const submissionIndex = player.submissions.length - 1;
+          player.submissions[submissionIndex].oneAway = true;
+          
+          // Save the game to persist the oneAway property
+          await game.save();
+        }
         
         if (isValidConnection.valid) {
           // Get the category index
@@ -1139,6 +1177,7 @@ module.exports = (io) => {
           if (lastSubmissionIndex >= 0) {
             player.submissions[lastSubmissionIndex].result = 'correct';
             player.submissions[lastSubmissionIndex].categoryName = categoryName;
+            player.submissions[lastSubmissionIndex].oneAway = isValidConnection.oneAway || false;
             console.log(`[DEBUG] SUBMISSION: Updated last submission as correct for category: ${categoryName}`);
             await game.save();
           }
@@ -1532,7 +1571,8 @@ module.exports = (io) => {
                 elapsedSeconds: elapsedSeconds,
                 formattedTime: elapsedSeconds ? formatTime(elapsedSeconds) : "--:--",
                 result: sub.result,
-                categoryName: sub.categoryName
+                categoryName: sub.categoryName,
+                oneAway: sub.oneAway || false
               };
             }) : []
           };
@@ -1730,7 +1770,8 @@ module.exports = (io) => {
               elapsedSeconds: elapsedSeconds,
               formattedTime: elapsedSeconds ? formatTime(elapsedSeconds) : "--:--",
               result: sub.result,
-              categoryName: sub.categoryName
+              categoryName: sub.categoryName,
+              oneAway: sub.oneAway || false
             };
           }) : []
         };
