@@ -8,7 +8,6 @@ const http = require('http');
 const socketIo = require('socket.io');
 const passport = require('passport');
 const cookieParser = require('cookie-parser');
-const csrf = require('csurf');
 require('./config/passport'); // Import passport config
 
 // Import routes
@@ -44,14 +43,6 @@ app.use(passport.initialize());
 // Add cookie parser middleware
 app.use(cookieParser());
 
-// Configure CSRF protection
-const csrfProtection = csrf({ 
-  cookie: {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production', // Only use secure cookies in production
-    sameSite: 'strict'
-  } 
-});
 
 // Debug middleware
 app.use((req, res, next) => {
@@ -74,9 +65,9 @@ mongoose.connect(MONGO_URI)
   });
 
 // Routes
-app.use('/api/auth', csrfProtection, authRoutes);
-app.use('/api/games', csrfProtection, gameRoutes);
-app.use('/api/users', csrfProtection, userRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/games', gameRoutes);
+app.use('/api/users', userRoutes);
 
 // Initialize socket service
 socketService(io);

@@ -273,7 +273,9 @@ const ProfilePage = () => {
               <>
                 <div className="username-container">
                   <h1>{user.username}</h1>
-                  <button onClick={handleEditToggle} className="edit-button">Edit</button>
+                  {currentUser && username === currentUser.username && (
+                    <button onClick={handleEditToggle} className="edit-button">Edit</button>
+                  )}
                 </div>
                 {success && <p className="success-message">{success}</p>}
               </>

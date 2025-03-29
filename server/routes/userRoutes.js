@@ -62,7 +62,12 @@ router.get('/leaderboard', async (req, res) => {
 // PUT /api/users/update-username
 router.put('/update-username', auth, async (req, res) => {
   try {
+    // Get the user ID from the auth middleware
+    const userId = req.user.id;
+    
+    // Get the new username from the request body
     const { newUsername } = req.body;
+
     
     // Check if username is provided
     if (!newUsername) {
@@ -101,21 +106,18 @@ router.put('/update-username', auth, async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
     
-    // If username is the same, just return success
-    if (user.username === newUsername) {
-      return res.json({ message: 'Username unchanged' });
-    }
-    
+    // Update the username
     user.username = newUsername;
     await user.save();
     
     res.json({ 
+      success: true, 
       message: 'Username updated successfully',
       username: newUsername 
     });
   } catch (err) {
     console.error('Error updating username:', err);
-    res.status(500).json({ message: 'Server error: ' + (err.message || 'Unknown error') });
+    res.status(500).json({ message: 'Server error' });
   }
 });
 

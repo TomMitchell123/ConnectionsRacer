@@ -9,7 +9,6 @@ const nodemailer = require('nodemailer');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const rateLimit = require('express-rate-limit');
-const csrf = require('csurf');
 require('../config/passport'); // Make sure this is imported
 
 // Configure rate limiters
@@ -132,9 +131,6 @@ router.get('/google/callback',
     }
   }
 );
-
-// Configure CSRF protection
-const csrfProtection = csrf({ cookie: true });
 
 // @route   POST api/auth/register
 // @desc    Register a user
@@ -476,7 +472,7 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
 // @route   POST api/auth/reset-password/:token
 // @desc    Reset password with token
 // @access  Public
-router.post('/reset-password/:token', csrfProtection, async (req, res) => {
+router.post('/reset-password/:token', async (req, res) => {
   try {
     const { password } = req.body;
     
@@ -572,21 +568,6 @@ router.post('/resend-verification', async (req, res) => {
     console.error('Server error during resend verification:', err.message);
     res.status(500).json({ message: 'Server error' });
   }
-});
-
-// Change password (authenticated)
-router.post('/change-password', auth, csrfProtection, async (req, res) => {
-  // Existing code...
-});
-
-// Update user profile
-router.post('/update-profile', auth, csrfProtection, async (req, res) => {
-  // Existing code...
-});
-
-// Get CSRF token
-router.get('/csrf-token', csrfProtection, (req, res) => {
-  res.json({ csrfToken: req.csrfToken() });
 });
 
 module.exports = router; 
