@@ -6,6 +6,8 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const http = require('http');
 const socketIo = require('socket.io');
+const passport = require('passport');
+require('./config/passport'); // Import passport config
 
 // Import routes
 const authRoutes = require('./routes/auth');
@@ -34,6 +36,9 @@ app.use(cors({
 }));
 app.use(express.json());
 
+// Initialize Passport
+app.use(passport.initialize());
+
 // Debug middleware
 app.use((req, res, next) => {
   console.log(`${req.method} ${req.path}`, req.body);
@@ -44,17 +49,8 @@ app.use((req, res, next) => {
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/connectionsracer';
 console.log('Attempting to connect to MongoDB...');
 mongoose.connect(MONGO_URI)
-  .then(async () => {
+  .then(() => {
     console.log('MongoDB connected successfully');
-    
-    // Drop the email unique index if it exists
-    try {
-      await mongoose.connection.collection('users').dropIndex('email_1');
-      console.log('Dropped email unique index');
-    } catch (err) {
-      // Index might not exist, which is fine
-      console.log('No email index to drop or other error:', err.message);
-    }
   })
   .catch(err => {
     console.error('MongoDB connection error:', err);

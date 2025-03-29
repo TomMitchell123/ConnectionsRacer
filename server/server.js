@@ -1,11 +1,16 @@
-const app = require('./app');
+const express = require('express');
+const passport = require('passport');
 const http = require('http');
 const socketIo = require('socket.io');
 const mongoose = require('mongoose');
 require('dotenv').config();
 
 const PORT = process.env.PORT || 5001;
+const app = express();
 const server = http.createServer(app);
+
+// Initialize Passport
+app.use(passport.initialize());
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI)

@@ -83,6 +83,7 @@ const RegisterForm = () => {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
+            placeholder="Must be at least 3 characters"
           />
         </div>
         

@@ -104,14 +104,20 @@ module.exports = (io) => {
             const existingSocket = io.sockets.sockets.get(existingSocketId);
             
             if (existingSocket) {
-              // Force disconnect the previous session
-              console.log(`User ${userId} already logged in. Disconnecting previous session.`);
+              // Send a notification to the previous session
+              console.log(`User ${userId} already logged in. Sending notification to previous session.`);
               existingSocket.emit('forced_disconnect', { 
-                message: 'You have logged in from another browser tab or window.' 
+                message: 'You have logged in from another browser tab or window. Please close this tab and continue in the other one.'
               });
               
-              // If the user was in a game, handle that properly
-              // (existing code for handling this)
+              // Listen for confirmation from the new session
+              socket.on('confirm_session', (data) => {
+                if (data.confirmed) {
+                  // Update the connected users map with the new socket
+                  connectedUsers.set(userId, socket.id);
+                  console.log(`User ${userId} confirmed new session. Updated socket ID.`);
+                }
+              });
             }
           }
           

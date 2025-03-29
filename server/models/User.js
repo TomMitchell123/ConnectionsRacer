@@ -13,7 +13,24 @@ const UserSchema = new Schema({
   },
   email: {
     type: String,
-    required: false
+    required: false,
+    unique: true,
+    sparse: true
+  },
+  emailVerified: {
+    type: Boolean,
+    default: false
+  },
+  verificationToken: String,
+  verificationExpires: Date,
+  verificationTokenUsed: {
+    type: String
+  },
+  resetPasswordToken: {
+    type: String
+  },
+  resetPasswordExpires: {
+    type: Date
   },
   password: {
     type: String,

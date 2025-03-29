@@ -24,10 +24,11 @@
 }
 
 .auth-error {
-  background-color: var(--danger-bg);
-  color: var(--danger-text);
-  padding: 10px;
-  border-radius: 4px;
+  background-color: #f8d7da;
+  color: #721c24;
+  padding: 20px;
+  border-radius: 8px;
+  text-align: center;
   margin-bottom: 20px;
 }
 
@@ -83,8 +84,10 @@
 }
 
 .auth-button:disabled {
-  opacity: 0.7;
+  background-color: var(--primary-color-light, #a0c4f0);
+  opacity: 0.8;
   cursor: not-allowed;
+  color: white !important;
 }
 
 .auth-divider {
@@ -109,19 +112,20 @@
 .guest-button {
   width: 100%;
   padding: 12px;
-  background-color: var(--bg-tertiary);
+  background-color: var(--bg-secondary);
   color: var(--text-primary);
-  border: none;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   font-size: 16px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.3s;
+  transition: all 0.3s;
   margin-bottom: 20px;
 }
 
 .guest-button:hover {
-  background-color: var(--bg-quaternary);
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-color);
 }
 
 .auth-links {
@@ -182,27 +186,30 @@
 
 .google-button {
   width: 100%;
-  padding: 0.75rem;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
+  padding: 12px;
+  background-color: white;
+  color: #444;
+  border: 1px solid #ddd;
   border-radius: 4px;
-  font-size: 1rem;
-  font-weight: bold;
+  font-size: 16px;
+  font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: all 0.3s;
+  margin-bottom: 20px;
   display: flex;
   justify-content: center;
   align-items: center;
+  gap: 10px;
 }
 
-.google-button:hover:not(:disabled) {
-  background-color: var(--bg-tertiary);
+.google-button:hover {
+  background-color: #f1f1f1;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
-.google-button:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
+.google-button img {
+  width: 18px;
+  height: 18px;
 }
 
 .google-login-container {
@@ -259,4 +266,101 @@
 .register-link:hover {
   background-color: var(--success-hover);
   text-decoration: none;
+}
+
+.auth-success {
+  background-color: #d4edda;
+  color: #155724;
+  padding: 20px;
+  border-radius: 8px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.forgot-password-link {
+  text-align: right;
+  margin-bottom: 15px;
+  font-size: 0.9rem;
+}
+
+.forgot-password-link a {
+  color: #6c757d;
+  text-decoration: none;
+}
+
+.forgot-password-link a:hover {
+  text-decoration: underline;
+  color: #007bff;
+}
+
+/* Specific styling for the verification page buttons */
+.auth-success .auth-button,
+.auth-error .auth-button {
+  display: inline-block;
+  background-color: #4285f4;
+  color: white;
+  padding: 12px 24px;
+  border-radius: 4px;
+  text-decoration: none;
+  font-weight: bold;
+  margin-top: 15px;
+  transition: background-color 0.3s;
+  border: none;
+  cursor: pointer;
+}
+
+.auth-success .auth-button:hover,
+.auth-error .auth-button:hover {
+  background-color: #3367d6;
+  text-decoration: none;
+}
+
+/* This ensures the login button in the verification success message is properly styled */
+.auth-success .login-button {
+  margin: 15px auto 5px;
+  display: block;
+  max-width: 200px;
+  text-align: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.resend-verification {
+  margin: 20px 0;
+  text-align: center;
+}
+
+.resend-verification p {
+  margin-bottom: 10px;
+  color: var(--text-secondary);
+}
+
+.resend-button {
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+}
+
+/* Style for the "Email Sent!" text */
+.email-sent-message {
+  display: inline-block;
+  padding: 10px 20px;
+  background-color: var(--success-bg, #d4edda);
+  color: var(--success-text, #155724);
+  border-radius: 4px;
+  font-weight: 500;
+  margin-top: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Make sure we have these variables in theme.css */
+:root {
+  /* ... existing variables ... */
+  --success-bg: #d4edda;
+  --success-text: #155724;
+}
+
+[data-theme='dark'] {
+  /* ... existing dark theme variables ... */
+  --success-bg: #1e4620;
+  --success-text: #8fd19e;
 } 

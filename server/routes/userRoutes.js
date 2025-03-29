@@ -58,4 +58,65 @@ router.get('/leaderboard', async (req, res) => {
   }
 });
 
+// Update username
+// PUT /api/users/update-username
+router.put('/update-username', auth, async (req, res) => {
+  try {
+    const { newUsername } = req.body;
+    
+    // Check if username is provided
+    if (!newUsername) {
+      return res.status(400).json({ message: 'Username is required' });
+    }
+    
+    // Validate username format
+    if (!/^[a-zA-Z0-9_]+$/.test(newUsername)) {
+      return res.status(400).json({ 
+        message: 'Username can only contain letters, numbers, and underscores' 
+      });
+    }
+    
+    if (newUsername.length < 3) {
+      return res.status(400).json({ message: 'Username must be at least 3 characters' });
+    }
+    
+    if (newUsername.length > 20) {
+      return res.status(400).json({ message: 'Username cannot exceed 20 characters' });
+    }
+    
+    // Check if username starts with "guest_"
+    if (/^guest_/i.test(newUsername)) {
+      return res.status(400).json({ message: "Username cannot start with 'guest_'" });
+    }
+    
+    // Check if username already exists
+    const existingUser = await User.findOne({ username: newUsername });
+    if (existingUser && existingUser._id.toString() !== req.user.id) {
+      return res.status(400).json({ message: 'Username already taken' });
+    }
+    
+    // Update username
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
+    // If username is the same, just return success
+    if (user.username === newUsername) {
+      return res.json({ message: 'Username unchanged' });
+    }
+    
+    user.username = newUsername;
+    await user.save();
+    
+    res.json({ 
+      message: 'Username updated successfully',
+      username: newUsername 
+    });
+  } catch (err) {
+    console.error('Error updating username:', err);
+    res.status(500).json({ message: 'Server error: ' + (err.message || 'Unknown error') });
+  }
+});
+
 module.exports = router; 

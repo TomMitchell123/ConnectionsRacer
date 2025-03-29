@@ -10,6 +10,9 @@ import GameRoomPage from './pages/GameRoomPage';
 import ProfilePage from './pages/ProfilePage';
 import LeaderboardPage from './pages/LeaderboardPage';
 import Navbar from './components/Navbar';
+import ForgotPassword from './components/ForgotPassword';
+import ResetPassword from './components/ResetPassword';
+import VerifyEmail from './components/VerifyEmail';
 import './App.css';
 // Get the base URL from the homepage in package.json
 const basename = process.env.PUBLIC_URL || '';
@@ -29,6 +32,9 @@ function App() {
                 <Route path="/game/:roomId" element={<GameRoomPage />} />
                 <Route path="/profile/:username" element={<ProfilePage />} />
                 <Route path="/leaderboard" element={<LeaderboardPage />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password/:token" element={<ResetPassword />} />
+                <Route path="/verify-email/:token" element={<VerifyEmail />} />
               </Routes>
             </main>
           </div>

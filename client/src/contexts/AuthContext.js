@@ -17,6 +17,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(!!token || isGuest);
   const navigate = useNavigate();
+  const [socket, setSocket] = useState(null);
 
   // Check if user is authenticated
   const checkIsAuthenticated = () => {
@@ -52,36 +53,28 @@ export const AuthProvider = ({ children }) => {
   }, [token]);
 
   // Login user
-  const login = async (username, password) => {
+  const login = async (usernameOrEmail, password) => {
     try {
-      console.log('Attempting login with username:', username);
+      const res = await axios.post('/api/auth/login', { usernameOrEmail, password });
       
-      // Trim the password to remove any accidental whitespace
-      const trimmedPassword = password.trim();
+      localStorage.setItem('token', res.data.token);
+      setToken(res.data.token);
+      setIsAuthenticated(true);
       
-      const res = await axios.post('/api/auth/login', { 
-        username: username.trim(), 
-        password: trimmedPassword 
-      });
-      
-      if (res.data && res.data.token) {
-        localStorage.setItem('token', res.data.token);
-        setToken(res.data.token);
-        
-        // Clear any guest data
-        localStorage.removeItem('isGuest');
-        localStorage.removeItem('guestId');
-        setIsGuest(false);
-        setGuestId(null);
-        
-        return true;
-      } else {
-        console.error('Login response missing token:', res.data);
-        return false;
-      }
+      return { success: true };
     } catch (err) {
-      console.error('Login error:', err.response?.data?.message || 'Invalid credentials');
-      return false;
+      if (err.response && err.response.data) {
+        if (err.response.data.requiresVerification) {
+          return {
+            success: false,
+            requiresVerification: true,
+            message: err.response.data.msg,
+            email: err.response.data.email
+          };
+        }
+        return { success: false, message: err.response.data.msg };
+      }
+      throw err;
     }
   };
 
@@ -113,7 +106,8 @@ export const AuthProvider = ({ children }) => {
       const res = await axios.post('/api/auth/register', userData);
       console.log('Registration response received');
       
-      if (res.data && res.data.token) {
+      // Only set token if no verification is required
+      if (res.data && res.data.token && !res.data.requiresVerification) {
         localStorage.setItem('token', res.data.token);
         setToken(res.data.token);
         
@@ -122,15 +116,19 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem('guestId');
         setIsGuest(false);
         setGuestId(null);
-        
-        return true;
-      } else {
-        console.error('Registration response missing token');
-        return false;
       }
+      
+      return {
+        success: true,
+        emailSent: res.data.requiresVerification,
+        message: res.data.message
+      };
     } catch (err) {
       console.error('Register error:', err.response?.data?.message || err.message);
-      return false;
+      return {
+        success: false,
+        message: err.response?.data?.message || 'Registration failed'
+      };
     }
   };
 
@@ -243,6 +241,106 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, []);
 
+  // Google Login
+  const loginWithGoogle = async () => {
+    try {
+      // Construct the full URL to the Google OAuth endpoint
+      const apiBaseUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001';
+      const googleAuthUrl = `${apiBaseUrl}/api/auth/google`;
+      
+      // Redirect to the Google OAuth endpoint
+      window.location.href = googleAuthUrl;
+      
+      return { success: true };
+    } catch (err) {
+      console.error('Google login error:', err);
+      return {
+        success: false,
+        message: err.response?.data?.message || 'Google login failed'
+      };
+    }
+  };
+
+  // Add this to your AuthProvider component
+  useEffect(() => {
+    // Check for token in URL (for OAuth redirects)
+    const queryParams = new URLSearchParams(window.location.search);
+    const tokenFromUrl = queryParams.get('token');
+    
+    if (tokenFromUrl) {
+      // Clear the token from URL to prevent issues on refresh
+      window.history.replaceState({}, document.title, window.location.pathname);
+      
+      // Save the token and update state
+      localStorage.setItem('token', tokenFromUrl);
+      setToken(tokenFromUrl);
+      setIsAuthenticated(true);
+      setIsGuest(false);
+      
+      // Redirect to home page
+      navigate('/');
+    }
+  }, [navigate]);
+
+  // Add this function to the AuthContext
+  const updateUsername = async (newUsername) => {
+    try {
+      const response = await axios.put(
+        '/api/users/update-username',
+        { newUsername },
+        { headers: { 'x-auth-token': token } }
+      );
+      
+      // Update the user in state immediately
+      setUser(prev => ({...prev, username: newUsername}));
+      
+      return { success: true, message: response.data.message };
+    } catch (err) {
+      return { 
+        success: false, 
+        message: err.response?.data?.message || 'Failed to update username' 
+      };
+    }
+  };
+
+  // Add this effect to initialize the socket
+  useEffect(() => {
+    // Import socket.io-client dynamically to avoid issues
+    import('socket.io-client').then(({ io }) => {
+      const newSocket = io(process.env.REACT_APP_SOCKET_URL || '');
+      
+      // Set up socket event handlers
+      newSocket.on('connect', () => {
+        console.log('Socket connected');
+        setSocket(newSocket);
+        
+        // If we have a token, authenticate the socket
+        const token = localStorage.getItem('token');
+        if (token) {
+          newSocket.emit('authenticate', { token });
+        }
+      });
+      
+      newSocket.on('forced_disconnect', (data) => {
+        console.log('Forced disconnect:', data.message);
+        // Show a confirmation dialog
+        const confirmed = window.confirm(data.message + '\nClick OK to continue in this tab.');
+        
+        if (confirmed) {
+          // Tell the server to keep this session active
+          newSocket.emit('confirm_session', { confirmed: true });
+        } else {
+          // User chose to use the other tab, log out from this one
+          logout();
+        }
+      });
+      
+      return () => {
+        newSocket.disconnect();
+      };
+    });
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -257,7 +355,11 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         playAsGuest,
-        exitGuestMode
+        exitGuestMode,
+        loginWithGoogle,
+        fetchUserData,
+        updateUsername,
+        socket
       }}
     >
       {children}

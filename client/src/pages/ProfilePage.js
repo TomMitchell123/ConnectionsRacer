@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
 import './ProfilePage.css';
 
 const ProfilePage = () => {
+  const navigate = useNavigate();
   const { username } = useParams();
-  const { user: currentUser, token } = useAuth();
+  const { user: currentUser, token, fetchUserData, updateUsername } = useAuth();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -15,73 +16,57 @@ const ProfilePage = () => {
   const retryDelay = 1500; // 1.5 seconds between retries
   const apiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001';
   const [expandedGame, setExpandedGame] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [newUsername, setNewUsername] = useState('');
+  const [success, setSuccess] = useState('');
 
   useEffect(() => {
     let isMounted = true;
-    let retryTimeout;
 
     const fetchUserProfile = async () => {
       try {
-        console.log(`[DEBUG] Fetching profile data for ${username}`);
-        if (!isMounted) return;
+        setLoading(true);
+        setError(null);
         
         // If viewing own profile and we already have the data
         if (currentUser && username === currentUser.username) {
           setUser(currentUser);
           setLoading(false);
-          setError(null);
           return;
         }
         
-        // Otherwise fetch from API with authentication token
+        // Otherwise fetch from API
         const config = {
-          headers: {
-            'x-auth-token': token
-          }
+          headers: { 'x-auth-token': token }
         };
         
         const response = await axios.get(`${apiUrl}/api/users/profile/${username}`, config);
         
-        console.log(`[DEBUG] Profile data received:`, {
-          gamesPlayed: response.data.gamesPlayed,
-          wins: response.data.wins,
-          gameHistoryLength: response.data.gameHistory?.length
-        });
-        
         if (isMounted) {
           setUser(response.data);
           setLoading(false);
-          setError(null);
         }
       } catch (err) {
-        console.error('[DEBUG] Error fetching profile:', err);
+        console.error('Error fetching profile:', err);
         
         if (isMounted) {
-          // If we haven't exceeded max retries, schedule another attempt
-          if (retryCount < maxRetries) {
-            setLoading(true);
-            retryTimeout = setTimeout(() => {
-              if (isMounted) {
-                setRetryCount(prev => prev + 1);
-              }
-            }, retryDelay);
+          // Check specifically for 404 errors
+          if (err.response && err.response.status === 404) {
+            setError(`User "${username}" not found`);
           } else {
-            // After max retries, show error
             setError(err.response?.data?.msg || 'Failed to load profile data');
-            setLoading(false);
           }
+          setLoading(false);
         }
       }
     };
 
     fetchUserProfile();
 
-    // Cleanup function
     return () => {
       isMounted = false;
-      clearTimeout(retryTimeout);
     };
-  }, [username, token, currentUser, apiUrl, retryCount]);
+  }, [username, token, currentUser, apiUrl]);
 
   useEffect(() => {
     if (user && user.gameHistory) {
@@ -92,8 +77,21 @@ const ProfilePage = () => {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (user) {
+      setNewUsername(user.username);
+    }
+  }, [user]);
+
   // Manual retry handler
   const handleRetry = () => {
+    // If we're in the middle of editing a username, just clear the error
+    if (isEditing) {
+      setError(null);
+      return;
+    }
+    
+    // Otherwise, retry loading the profile
     setError(null);
     setLoading(true);
     setRetryCount(0); // Reset retry count to start fresh
@@ -136,12 +134,82 @@ const ProfilePage = () => {
     }
   };
 
+  const handleEditToggle = () => {
+    setIsEditing(!isEditing);
+    setError('');
+    setSuccess('');
+  };
+
+  const handleUsernameChange = async (e) => {
+    e.preventDefault();
+    
+    if (newUsername === user.username) {
+      setIsEditing(false);
+      return;
+    }
+    
+    const usernameError = validateUsername(newUsername);
+    if (usernameError) {
+      setError(usernameError);
+      return;
+    }
+    
+    try {
+      // Use a local loading state instead of the page loading state
+      const saveButton = document.querySelector('.save-button');
+      if (saveButton) saveButton.textContent = 'Saving...';
+      
+      setError('');
+      
+      const result = await updateUsername(newUsername);
+      
+      if (result.success) {
+        setUser(prev => ({...prev, username: newUsername}));
+        setSuccess(result.message || 'Username updated successfully!');
+        setIsEditing(false);
+        
+        navigate(`/profile/${newUsername}`, { replace: true });
+      } else {
+        setError(result.message);
+      }
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || 'Failed to update username';
+      setError(errorMessage);
+    } finally {
+      const saveButton = document.querySelector('.save-button');
+      if (saveButton) saveButton.textContent = 'Save';
+    }
+  };
+
+  // Add this validation function if not already present
+  const validateUsername = (username) => {
+    // Check if username starts with "guest_" (case insensitive)
+    if (/^guest_/i.test(username)) {
+      return "Username cannot start with 'guest_'";
+    }
+    
+    if (username.length < 3) {
+      return "Username must be at least 3 characters";
+    }
+    
+    if (username.length > 20) {
+      return "Username cannot exceed 20 characters";
+    }
+    
+    // Only allow alphanumeric characters and underscores
+    if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+      return "Username can only contain letters, numbers, and underscores";
+    }
+    
+    return null; // No error
+  };
+
   if (loading) {
     return (
       <div className="profile-page">
         <div className="profile-container">
-          <div className="profile-section">
-            <h2>Loading Profile</h2>
+          <div className="loading-container">
+            <h1>Loading Profile</h1>
             <p>Please wait while we retrieve the profile data...</p>
           </div>
         </div>
@@ -153,11 +221,10 @@ const ProfilePage = () => {
     return (
       <div className="profile-page">
         <div className="profile-container">
-          <div className="error-message">
-            {error || 'User not found'}
-            <button className="retry-button" onClick={handleRetry}>
-              Retry
-            </button>
+          <div className="error-container">
+            <h1>Error</h1>
+            <p className="error-message">{error || 'User not found'}</p>
+            <button className="retry-button" onClick={handleRetry}>Retry</button>
           </div>
         </div>
       </div>
@@ -178,8 +245,40 @@ const ProfilePage = () => {
             )}
           </div>
           <div className="profile-info">
-            <h1>{user.username}</h1>
-            {user.email && <p className="profile-email">{user.email}</p>}
+            {isEditing ? (
+              <form onSubmit={handleUsernameChange} className="username-edit-form">
+                <input
+                  type="text"
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  className="username-input"
+                />
+                <div className="edit-buttons">
+                  <button 
+                    type="submit" 
+                    className="save-button"
+                  >
+                    Save
+                  </button>
+                  <button 
+                    type="button" 
+                    onClick={handleEditToggle} 
+                    className="cancel-button"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                {error && <p className="error-message">{error}</p>}
+              </form>
+            ) : (
+              <>
+                <div className="username-container">
+                  <h1>{user.username}</h1>
+                  <button onClick={handleEditToggle} className="edit-button">Edit</button>
+                </div>
+                {success && <p className="success-message">{success}</p>}
+              </>
+            )}
             <p className="profile-rating">Rating: {user.rating || 1000}</p>
           </div>
         </div>

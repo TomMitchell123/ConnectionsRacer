@@ -27,6 +27,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   const [currentTime, setCurrentTime] = useState(0);
   const [submissionHistory, setSubmissionHistory] = useState([]);
   const [isLeaving, setIsLeaving] = useState(false);
+  const [showUnfoundCategories, setShowUnfoundCategories] = useState(false);
   
   // Get current player ID
   const currentPlayerId = user?._id || (isGuest ? guestId : null);
@@ -371,6 +372,9 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     const allCategoriesFound = foundGroups.length === 4;
     
     setIsPlayerDone(playerHasNoLives || allCategoriesFound);
+    
+    // Show unfound categories when player has no lives
+    setShowUnfoundCategories(playerHasNoLives);
   }, [playerLives, foundGroups, currentPlayerId]);
   
   const handleWordClick = (word) => {
@@ -686,6 +690,30 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     };
   }, [socket, roomId, currentPlayerId, isGuest]);
   
+  // Get unfound categories
+  const getUnfoundCategories = () => {
+    if (!originalPuzzleRef.current) return [];
+    
+    const puzzle = originalPuzzleRef.current;
+    
+    // Get indices of categories the player has already found
+    const foundCategoryIndices = foundGroups.map(group => group.categoryIndex);
+    
+    // Get unfound category data
+    return Array.from({ length: 4 }, (_, index) => {
+      if (!foundCategoryIndices.includes(index)) {
+        const connection = puzzle.connections[index];
+        return {
+          categoryIndex: index,
+          categoryName: puzzle.categories[index],
+          words: connection.map(wordIndex => puzzle.words[wordIndex]),
+          color: categoryColors[index]
+        };
+      }
+      return null;
+    }).filter(category => category !== null);
+  };
+  
   if (isLeaving) {
     return (
       <div className="game-room-loading">
@@ -750,21 +778,41 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
           </div>
         )}
         
-        <div 
-          ref={wordGridRef}
-          className={`word-grid ${isShaking ? 'shake' : ''}`}
-        >
-          {/* Only render words that aren't in found groups */}
-          {getRemainingWords().map((word, index) => (
-            <div 
-              key={index}
-              className={`word-card ${selectedWords.includes(word) ? 'selected' : ''}`}
-              onClick={() => handleWordClick(word)}
-            >
-              {word}
-            </div>
-          ))}
-        </div>
+        {!hasLives() && (
+          <div className="unfound-categories">
+            <h3>Missed Categories:</h3>
+            {getUnfoundCategories().map((group, index) => (
+              <div 
+                key={index}
+                className="found-group"
+                style={{ backgroundColor: group.color }}
+              >
+                <div className="group-category">{group.categoryName}</div>
+                <div className="group-words">
+                  {group.words.join(', ')}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        
+        {hasLives() && (
+          <div 
+            ref={wordGridRef}
+            className={`word-grid ${isShaking ? 'shake' : ''}`}
+          >
+            {/* Only render words that aren't in found groups */}
+            {getRemainingWords().map((word, index) => (
+              <div 
+                key={index}
+                className={`word-card ${selectedWords.includes(word) ? 'selected' : ''}`}
+                onClick={() => handleWordClick(word)}
+              >
+                {word}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       
       <div className="game-instructions">
