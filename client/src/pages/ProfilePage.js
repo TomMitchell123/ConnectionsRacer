@@ -47,7 +47,7 @@ const ProfilePage = () => {
           setLoading(false);
         }
       } catch (err) {
-        console.error('Error fetching profile:', err);
+        console.error('Error fetching profile:');
         
         if (isMounted) {
           // Check specifically for 404 errors
@@ -70,7 +70,6 @@ const ProfilePage = () => {
 
   useEffect(() => {
     if (user && user.gameHistory) {
-      console.log('Game history:', user.gameHistory);
       user.gameHistory.forEach((game, index) => {
         console.log(`Game ${index} submissions:`, game.submissions);
       });
@@ -339,7 +338,6 @@ const ProfilePage = () => {
                           {game.submissions && game.submissions.length > 0 ? (
                             <ul className="submission-list">
                               {game.submissions.map((submission, index) => {
-                                console.log(`Submission ${index}:`, submission);
                                 return (
                                   <li key={index} className={`submission-item ${submission.categoryName || submission.result === 'correct' ? 'correct' : 'incorrect'}`}>
                                     <div className="submission-time">

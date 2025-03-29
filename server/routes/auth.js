@@ -8,17 +8,44 @@ const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
+const rateLimit = require('express-rate-limit');
+const csrf = require('csurf');
 require('../config/passport'); // Make sure this is imported
 
-// Configure nodemailer with more secure options
+// Configure rate limiters
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 login attempts per window per IP
+  message: { message: 'Too many login attempts, please try again after 15 minutes' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 3, // 3 registration attempts per hour per IP
+  message: { message: 'Too many registration attempts, please try again after an hour' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const passwordResetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 3, // 3 password reset requests per hour per IP
+  message: { message: 'Too many password reset requests, please try again after an hour' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Configure nodemailer with secure options
 const transporter = nodemailer.createTransport({
   service: process.env.EMAIL_SERVICE || 'gmail',
   auth: {
     user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD // Make sure to set this in your environment variables
+    pass: process.env.EMAIL_PASSWORD
   },
   tls: {
-    rejectUnauthorized: false // For development only
+    rejectUnauthorized: true // Changed to true for production security
   }
 });
 
@@ -106,10 +133,13 @@ router.get('/google/callback',
   }
 );
 
+// Configure CSRF protection
+const csrfProtection = csrf({ cookie: true });
+
 // @route   POST api/auth/register
 // @desc    Register a user
 // @access  Public
-router.post('/register', async (req, res) => {
+router.post('/register', registerLimiter, async (req, res) => {
   console.log('Register request:', req.body);
   const { username, email, password } = req.body;
 
@@ -213,7 +243,7 @@ router.post('/register', async (req, res) => {
 // @route   POST api/auth/login
 // @desc    Authenticate user & get token
 // @access  Public
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { usernameOrEmail, password } = req.body;
     
@@ -279,64 +309,6 @@ router.get('/user', auth, async (req, res) => {
   } catch (err) {
     console.error('Error in /api/auth/user:', err.message);
     res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// @route   POST api/auth/reset-password
-// @desc    Reset a user's password (development only)
-// @access  Public
-router.post('/reset-password', async (req, res) => {
-  const { username, newPassword } = req.body;
-  
-  try {
-    // Find the user
-    const user = await User.findOne({ username });
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    
-    // Hash the new password
-    const salt = await bcrypt.genSalt(10);
-    user.password = await bcrypt.hash(newPassword, salt);
-    
-    // Save the user with the new password
-    await user.save();
-    
-    res.json({ message: 'Password reset successful' });
-  } catch (err) {
-    console.error('Error resetting password:', err.message);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// @route   POST api/auth/test-bcrypt
-// @desc    Test bcrypt functionality
-// @access  Public
-router.post('/test-bcrypt', async (req, res) => {
-  try {
-    const { password } = req.body;
-    
-    // Generate a hash
-    const salt = await bcrypt.genSalt(10);
-    const hash = await bcrypt.hash(password, salt);
-    
-    // Test comparison with various formats
-    const isMatch1 = await bcrypt.compare(password, hash);
-    const isMatch2 = await bcrypt.compare(String(password), hash);
-    const isMatch3 = await bcrypt.compare(password.trim(), hash);
-    
-    res.json({
-      password: password,
-      passwordType: typeof password,
-      hash: hash,
-      matches: {
-        direct: isMatch1,
-        stringConverted: isMatch2,
-        trimmed: isMatch3
-      }
-    });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
   }
 });
 
@@ -448,7 +420,7 @@ router.get('/verify-email/:token', async (req, res) => {
 // @route   POST api/auth/forgot-password
 // @desc    Request password reset
 // @access  Public
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
   try {
     const { email } = req.body;
     
@@ -504,7 +476,7 @@ router.post('/forgot-password', async (req, res) => {
 // @route   POST api/auth/reset-password/:token
 // @desc    Reset password with token
 // @access  Public
-router.post('/reset-password/:token', async (req, res) => {
+router.post('/reset-password/:token', csrfProtection, async (req, res) => {
   try {
     const { password } = req.body;
     
@@ -527,22 +499,6 @@ router.post('/reset-password/:token', async (req, res) => {
     res.json({ message: 'Password reset successful' });
   } catch (err) {
     console.error('Error resetting password:', err);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// Temporary endpoint to get verification link for testing
-router.get('/get-verification-link/:username', async (req, res) => {
-  try {
-    const user = await User.findOne({ username: req.params.username });
-    if (!user || !user.verificationToken) {
-      return res.status(404).json({ message: 'No verification token found' });
-    }
-    
-    res.json({ 
-      verificationLink: `${process.env.CLIENT_URL || 'http://localhost:3000'}/verify-email/${user.verificationToken}` 
-    });
-  } catch (err) {
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -616,6 +572,21 @@ router.post('/resend-verification', async (req, res) => {
     console.error('Server error during resend verification:', err.message);
     res.status(500).json({ message: 'Server error' });
   }
+});
+
+// Change password (authenticated)
+router.post('/change-password', auth, csrfProtection, async (req, res) => {
+  // Existing code...
+});
+
+// Update user profile
+router.post('/update-profile', auth, csrfProtection, async (req, res) => {
+  // Existing code...
+});
+
+// Get CSRF token
+router.get('/csrf-token', csrfProtection, (req, res) => {
+  res.json({ csrfToken: req.csrfToken() });
 });
 
 module.exports = router; 

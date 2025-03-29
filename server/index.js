@@ -7,6 +7,8 @@ const cors = require('cors');
 const http = require('http');
 const socketIo = require('socket.io');
 const passport = require('passport');
+const cookieParser = require('cookie-parser');
+const csrf = require('csurf');
 require('./config/passport'); // Import passport config
 
 // Import routes
@@ -39,15 +41,25 @@ app.use(express.json());
 // Initialize Passport
 app.use(passport.initialize());
 
+// Add cookie parser middleware
+app.use(cookieParser());
+
+// Configure CSRF protection
+const csrfProtection = csrf({ 
+  cookie: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production', // Only use secure cookies in production
+    sameSite: 'strict'
+  } 
+});
+
 // Debug middleware
 app.use((req, res, next) => {
-  console.log(`${req.method} ${req.path}`, req.body);
   next();
 });
 
 // Connect to MongoDB
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/connectionsracer';
-console.log('Attempting to connect to MongoDB...');
 mongoose.connect(MONGO_URI)
   .then(() => {
     console.log('MongoDB connected successfully');
@@ -62,9 +74,9 @@ mongoose.connect(MONGO_URI)
   });
 
 // Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/games', gameRoutes);
-app.use('/api/users', userRoutes);
+app.use('/api/auth', csrfProtection, authRoutes);
+app.use('/api/games', csrfProtection, gameRoutes);
+app.use('/api/users', csrfProtection, userRoutes);
 
 // Initialize socket service
 socketService(io);

@@ -2,7 +2,6 @@ import io from 'socket.io-client';
 
 export const testSocketConnection = () => {
   const socketUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001';
-  console.log('Testing socket connection to:', socketUrl);
   
   const socket = io(socketUrl, {
     transports: ['websocket', 'polling'],
@@ -13,26 +12,24 @@ export const testSocketConnection = () => {
   });
   
   socket.on('connect', () => {
-    console.log('Test socket connected successfully with ID:', socket.id);
     // Test a simple event
     socket.emit('ping', { time: new Date().toISOString() });
   });
   
   socket.on('connect_error', (error) => {
-    console.error('Test socket connection error:', error);
+    console.error('Test socket connection error:');
   });
   
   socket.on('disconnect', (reason) => {
-    console.log('Test socket disconnected:', reason);
+    console.log('Test socket disconnected:');
   });
   
   socket.on('pong', (data) => {
-    console.log('Received pong from server:', data);
+    console.log('Received pong from server:');
   });
   
   // Disconnect after 10 seconds
   setTimeout(() => {
-    console.log('Disconnecting test socket');
     socket.disconnect();
   }, 10000);
   

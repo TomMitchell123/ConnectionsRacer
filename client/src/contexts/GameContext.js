@@ -26,7 +26,6 @@ export const GameProvider = ({ children }) => {
       return;
     }
 
-    console.log('Connecting socket with auth:', { token, isGuest, guestId });
     
     const newSocket = io(process.env.REACT_APP_API_URL || 'http://localhost:5001', {
       transports: ['websocket'],
@@ -37,22 +36,18 @@ export const GameProvider = ({ children }) => {
     });
 
     newSocket.on('connect', () => {
-      console.log('Socket connected:', newSocket.id);
       setConnected(true);
       
       // Authenticate with the server
       if (token) {
-        console.log('Authenticating with token');
         newSocket.emit('authenticate', { token });
       } else if (isGuest && guestId) {
-        console.log('Authenticating as guest with ID:', guestId);
         newSocket.emit('authenticate', { isGuest: true, guestId });
       }
     });
 
     // Add a reconnect event handler
     newSocket.on('reconnect', () => {
-      console.log('Socket reconnected, re-authenticating...');
       
       // Re-authenticate after reconnection
       if (token) {
@@ -64,7 +59,6 @@ export const GameProvider = ({ children }) => {
       // If we were in a game, try to rejoin it
       if (currentGame && currentGame.roomId) {
         setTimeout(() => {
-          console.log('Attempting to rejoin game room:', currentGame.roomId);
           newSocket.emit('rejoin_room', { 
             roomId: currentGame.roomId,
             guestId: isGuest ? guestId : null 
@@ -74,18 +68,15 @@ export const GameProvider = ({ children }) => {
       
       // Request the latest public games list
       setTimeout(() => {
-        console.log('Requesting public games after reconnect');
         newSocket.emit('get_public_games');
       }, 1500);
     });
 
     newSocket.on('disconnect', () => {
-      console.log('Socket disconnected');
       setConnected(false);
     });
 
     newSocket.on('connect_error', (error) => {
-      console.error('Socket connection error:', error);
       setConnected(false);
     });
 
@@ -94,24 +85,22 @@ export const GameProvider = ({ children }) => {
     });
 
     newSocket.on('auth_error', (error) => {
-      console.error('Authentication error:', error);
+      console.error('Authentication error:');
       alert(error.message);
     });
 
     newSocket.on('room_created', (data) => {
-      console.log('Room created:', data);
       setCurrentGameWithStorage(data.game);
       navigate(`/game/${data.roomId}`);
     });
 
     newSocket.on('room_joined', (data) => {
-      console.log('Room joined:', data);
       setCurrentGameWithStorage(data.game);
       navigate(`/game/${data.roomId}`);
     });
 
     newSocket.on('game_error', (data) => {
-      console.error('Game error:', data);
+      console.error('Game error:');
       alert(data.message);
       
       // If the error includes a gameId, it means we're already in that game
@@ -128,19 +117,17 @@ export const GameProvider = ({ children }) => {
               }
             }
           } catch (e) {
-            console.error('Error parsing stored game:', e);
+            console.error('Error parsing stored game:');
           }
         }
       }
     });
 
     newSocket.on('public_games', (games) => {
-      console.log('Public games:', games);
       setPublicGames(games);
     });
 
     newSocket.on('forced_disconnect', (data) => {
-      console.log('Forced disconnect:', data);
       alert(data.message);
       
       // Clear current game state
@@ -154,14 +141,12 @@ export const GameProvider = ({ children }) => {
     });
 
     newSocket.on('player_left', (data) => {
-      console.log('Player left event received:', data);
       
       // Check if the player that left is the current user
       const currentUserId = isGuest ? guestId : user?._id;
       const playerId = data.playerId;
       
       if (currentUserId === playerId && currentGame) {
-        console.log('Current user was removed from the game, clearing game state');
         setCurrentGameWithStorage(null);
       } else if (currentGame && currentGame.roomId === data.game.roomId) {
         // If it's another player who left but we're still in the game,
@@ -174,7 +159,6 @@ export const GameProvider = ({ children }) => {
 
     // Proper cleanup
     return () => {
-      console.log('Cleaning up socket connection');
       if (newSocket) {
         newSocket.disconnect();
       }
@@ -235,7 +219,7 @@ export const GameProvider = ({ children }) => {
       
       socket.emit('create_room', options);
     } catch (error) {
-      console.error('Error creating game:', error);
+      console.error('Error creating game:');
     }
   };
 
@@ -260,7 +244,7 @@ export const GameProvider = ({ children }) => {
           const result = await operation();
           resolve(result);
         } catch (error) {
-          console.error("Game operation failed:", error);
+          console.error("Game operation failed:");
           resolve(false);
         }
       });
@@ -279,7 +263,6 @@ export const GameProvider = ({ children }) => {
 
       // Set processing flag to prevent rapid actions
       setIsProcessingGameAction(true);
-      console.log(`Joining game room: ${roomId}`);
       
       // Create a promise that resolves when we get a response
       return new Promise((resolve) => {
@@ -321,7 +304,6 @@ export const GameProvider = ({ children }) => {
   // Request list of public games
   const fetchPublicGames = () => {
     if (socket && connected) {
-      console.log('Manually refreshing public games');
       socket.emit('get_public_games');
     }
   };
@@ -335,10 +317,8 @@ export const GameProvider = ({ children }) => {
       // Create a promise that resolves when the server confirms the leave
       return new Promise((resolve) => {
         // Add a forced delay before actually leaving
-        console.log('Adding delay before leaving game...');
         
         setTimeout(() => {
-          console.log('Delay complete, now leaving game');
           
           // Clear the game state immediately on the client side
           setCurrentGameWithStorage(null);
@@ -374,7 +354,7 @@ export const GameProvider = ({ children }) => {
       try {
         setCurrentGame(JSON.parse(storedGame));
       } catch (e) {
-        console.error('Error parsing stored game:', e);
+        console.error('Error parsing stored game:');
         sessionStorage.removeItem('currentGame');
       }
     }

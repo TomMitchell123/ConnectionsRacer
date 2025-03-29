@@ -15,7 +15,7 @@ const LeaderboardPage = () => {
         setLeaderboard(response.data);
         setLoading(false);
       } catch (err) {
-        console.error('Error fetching leaderboard:', err);
+        console.error('Error fetching leaderboard:');
         setError('Failed to load leaderboard data. Please try again later.');
         setLoading(false);
       }

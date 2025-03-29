@@ -85,7 +85,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     // Listen for game state updates
     const handleGameState = (data) => {
       if (data.roomId === roomId) {
-        console.log('Received game state:', data);
         
         // Store the original puzzle if we haven't already
         if (!originalPuzzleRef.current && data.game.puzzle) {
@@ -210,8 +209,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       
       // Add to found groups - only if it's the current player
       if (data.playerId === currentPlayerId && data.words && data.categoryName) {
-        console.log('Category completed:', data.categoryName);
-        console.log('Words in category:', data.words);
         
         setFoundGroups(prev => {
           // Check if this category is already in foundGroups
@@ -237,7 +234,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         
         // Clear selected words when a category is found
         setSelectedWords([]);
-        console.log('Cleared selected words after finding category');
       }
       
       // If it's the current player's submission that succeeded
@@ -300,22 +296,18 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     
     // Listen for game completion
     const handleGameCompleted = (data) => {
-      console.log('[DEBUG] Game completed event received:', data);
       
       // Check if we have results data
       if (data.results) {
-        console.log('[DEBUG] Game results:', data.results);
         
         // Find current player in results
         const currentPlayerResult = data.results.find(p => 
           p.userId === currentPlayerId || p.guestId === currentPlayerId
         );
         
-        console.log('[DEBUG] Current player result:', currentPlayerResult);
         
         // Check if we need to refresh profile data
         if (currentPlayerResult && !currentPlayerResult.isGuest) {
-          console.log('[DEBUG] Should refresh profile data for non-guest player');
         }
       }
       
@@ -388,15 +380,11 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     // Toggle word selection
     if (selectedWords.includes(word)) {
       setSelectedWords(selectedWords.filter(w => w !== word));
-      console.log('Deselected word:', word);
-      console.log('Currently selected words:', selectedWords.filter(w => w !== word));
     } else {
       // Only allow selecting up to 4 words at a time
       if (selectedWords.length < 4) {
         const newSelectedWords = [...selectedWords, word];
         setSelectedWords(newSelectedWords);
-        console.log('Selected word:', word);
-        console.log('Currently selected words:', newSelectedWords);
       }
     }
   };
@@ -407,7 +395,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     if (currentPlayerLives <= 0) return;
     
     if (selectedWords.length === 4) {
-      console.log('Submitting words:', selectedWords);
       
       // Record this submission in history
       const submission = {
@@ -495,13 +482,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     return lives > 0;
   };
   
-  // Add this helper function to debug selected words
-  const logSelectedWords = () => {
-    console.log('Currently selected words:');
-    selectedWords.forEach((word, index) => {
-      console.log(`${index + 1}. ${word}`);
-    });
-  };
   
   // Function to handle returning to lobby
   const handleBackToLobby = async () => {
@@ -518,7 +498,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         navigate('/');
       } else {
         // If leaveGame fails but we still want to exit, force navigation
-        console.log("Couldn't properly leave game, forcing navigation");
         
         // Clear any local storage related to this game
         const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
@@ -536,7 +515,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         navigate('/');
       }
     } catch (error) {
-      console.error("Error leaving game:", error);
       // Force navigation on error
       navigate('/');
     } finally {
@@ -549,7 +527,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   const handleDeselectAll = () => {
     if (selectedWords.length > 0) {
       setSelectedWords([]);
-      console.log('Deselected all words');
     }
   };
   
@@ -598,7 +575,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       try {
         setFoundGroups(JSON.parse(savedFoundGroups));
       } catch (error) {
-        console.error("Error parsing saved found groups:", error);
+        console.error("Error parsing");
       }
     }
     
@@ -608,11 +585,10 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       try {
         const parsedSubmissions = JSON.parse(savedSubmissions);
         if (Array.isArray(parsedSubmissions)) {
-          console.log('Initializing submission history from localStorage:', parsedSubmissions);
           setSubmissionHistory(parsedSubmissions);
         }
       } catch (error) {
-        console.error('Error parsing saved submissions:', error);
+        console.error('Error parsing saved submissions:');
       }
     }
   }, [roomId, socket, foundGroups.length]);
@@ -635,7 +611,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     // Listen for game state updates
     socket.on('game_state', (data) => {
       if (data.roomId === roomId) {
-        console.log('Received game state:', data);
         
         // Find the current player in the game data
         const currentPlayer = data.game.players.find(player => {
@@ -648,7 +623,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         
         // If we found the current player and they have submissions, update the submission history
         if (currentPlayer && currentPlayer.submissions && currentPlayer.submissions.length > 0) {
-          console.log('Loading submissions from game state:', currentPlayer.submissions);
           
           // Format the submissions to match our client-side format
           const formattedSubmissions = currentPlayer.submissions.map(sub => ({
@@ -671,11 +645,10 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
             try {
               const parsedSubmissions = JSON.parse(savedSubmissions);
               if (Array.isArray(parsedSubmissions) && parsedSubmissions.length > 0) {
-                console.log('Loading submissions from localStorage:', parsedSubmissions);
                 setSubmissionHistory(parsedSubmissions);
               }
             } catch (error) {
-              console.error('Error parsing saved submissions:', error);
+              console.error('Error parsing saved submissions:');
             }
           }
         }

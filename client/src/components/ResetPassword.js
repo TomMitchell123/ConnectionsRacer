@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import { resetPassword, getCsrfToken } from '../utils/api';
 import '../pages/AuthPages.css';
 
 const ResetPassword = () => {
@@ -9,8 +9,19 @@ const ResetPassword = () => {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [csrfToken, setCsrfToken] = useState('');
   const { token } = useParams();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Get CSRF token when component mounts
+    const fetchCsrfToken = async () => {
+      const token = await getCsrfToken();
+      setCsrfToken(token);
+    };
+    
+    fetchCsrfToken();
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -29,7 +40,7 @@ const ResetPassword = () => {
     
     try {
       setLoading(true);
-      const response = await axios.post(`/api/auth/reset-password/${token}`, { password });
+      const response = await resetPassword(token, password);
       setMessage(response.data.message || 'Password reset successful');
       
       // Redirect to login after 3 seconds
@@ -73,6 +84,8 @@ const ResetPassword = () => {
               required
             />
           </div>
+          
+          <input type="hidden" name="_csrf" value={csrfToken} />
           
           <button 
             type="submit" 

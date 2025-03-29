@@ -14,7 +14,7 @@ const auth = (req, res, next) => {
     }
     
     // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'defaultsecret');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     // Add user id to request
     req.userId = decoded.user.id;

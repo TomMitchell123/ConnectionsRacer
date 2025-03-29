@@ -36,7 +36,7 @@ export const AuthProvider = ({ children }) => {
           });
           setUser(res.data);
         } catch (err) {
-          console.error('Error loading user:', err);
+          console.error('Error loading user:');
           localStorage.removeItem('token');
           setToken(null);
           setUser(null);
@@ -98,13 +98,8 @@ export const AuthProvider = ({ children }) => {
         };
       }
       
-      console.log('Attempting registration with:', {
-        ...userData,
-        password: userData.password ? '[REDACTED]' : undefined
-      });
       
       const res = await axios.post('/api/auth/register', userData);
-      console.log('Registration response received');
       
       // Only set token if no verification is required
       if (res.data && res.data.token && !res.data.requiresVerification) {
@@ -124,7 +119,7 @@ export const AuthProvider = ({ children }) => {
         message: res.data.message
       };
     } catch (err) {
-      console.error('Register error:', err.response?.data?.message || err.message);
+      console.error('Register error:');
       return {
         success: false,
         message: err.response?.data?.message || 'Registration failed'
@@ -183,7 +178,7 @@ export const AuthProvider = ({ children }) => {
       setUser(res.data);
       return res.data;
     } catch (err) {
-      console.error('Error fetching user data:', err);
+      console.error('Error fetching user data:');
       // If there's an error (like invalid token), clear the token
       localStorage.removeItem('token');
       setToken(null);
@@ -219,7 +214,6 @@ export const AuthProvider = ({ children }) => {
         const newGuestId = `guest_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
         setGuestId(newGuestId);
         localStorage.setItem('guestId', newGuestId);
-        console.log('Generated new guest ID:', newGuestId);
       } else {
         // Make sure the guest ID is saved in localStorage
         localStorage.setItem('guestId', guestId);
@@ -253,7 +247,7 @@ export const AuthProvider = ({ children }) => {
       
       return { success: true };
     } catch (err) {
-      console.error('Google login error:', err);
+      console.error('Google login error:');
       return {
         success: false,
         message: err.response?.data?.message || 'Google login failed'
@@ -311,7 +305,6 @@ export const AuthProvider = ({ children }) => {
       
       // Set up socket event handlers
       newSocket.on('connect', () => {
-        console.log('Socket connected');
         setSocket(newSocket);
         
         // If we have a token, authenticate the socket
@@ -322,7 +315,6 @@ export const AuthProvider = ({ children }) => {
       });
       
       newSocket.on('forced_disconnect', (data) => {
-        console.log('Forced disconnect:', data.message);
         // Show a confirmation dialog
         const confirmed = window.confirm(data.message + '\nClick OK to continue in this tab.');
         

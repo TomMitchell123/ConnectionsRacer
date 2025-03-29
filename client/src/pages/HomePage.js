@@ -33,7 +33,6 @@ const HomePage = () => {
   // Fetch public games when component mounts
   useEffect(() => {
     if (checkIsAuthenticated() && socket && connected) {
-      console.log('Fetching public games');
       socket.emit('get_public_games');
     }
   }, [checkIsAuthenticated, socket, connected]);

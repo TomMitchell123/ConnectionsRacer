@@ -25,11 +25,9 @@ const GameRoomPage = () => {
       return;
     }
 
-    console.log('GameRoomPage connected, roomId:', roomId);
 
     // If we have current game data, use it
     if (currentGame && currentGame.roomId === roomId) {
-      console.log('Using current game data:', currentGame);
       setPlayers(currentGame.players);
       setGameStatus(currentGame.status);
       setPuzzle(currentGame.puzzle); // Make sure puzzle is set from current game
@@ -43,24 +41,20 @@ const GameRoomPage = () => {
       }
     } else {
       // Otherwise, try to join the room
-      console.log('Joining room:', roomId);
       socket.emit('join_room', { roomId });
     }
 
     // Listen for game updates
     const handlePlayerJoined = (data) => {
-      console.log('Player joined:', data);
       setPlayers(data.game.players);
       setGameStatus(data.game.status);
     };
 
     const handlePlayerLeft = (data) => {
-      console.log('Player left:', data);
       setPlayers(data.game.players);
     };
 
     const handleGameUpdate = (data) => {
-      console.log('Game update:', data);
       if (data.game.roomId === roomId) {
         setPlayers(data.game.players);
         setGameStatus(data.game.status);
@@ -83,7 +77,6 @@ const GameRoomPage = () => {
     };
     
     const handleRoomJoined = (data) => {
-      console.log('Room joined:', data);
       if (data.roomId === roomId) {
         setPlayers(data.game.players);
         setGameStatus(data.game.status);
@@ -106,12 +99,10 @@ const GameRoomPage = () => {
     };
     
     const handleCountdown = (data) => {
-      console.log('Countdown:', data.count);
       setCountdown(data.count);
     };
 
     const handleGameStart = (data) => {
-      console.log('Game starting:', data);
       setGameStatus('playing');
       setCountdown(null);
       
@@ -121,7 +112,7 @@ const GameRoomPage = () => {
     };
 
     const handleGameError = (error) => {
-      console.error('Game error:', error);
+      console.error('Game error:');
       if (error.message === 'Authentication required') {
         // Re-authenticate
         if (token) {
@@ -139,12 +130,10 @@ const GameRoomPage = () => {
 
     // Add listener for player rejoined events
     const handlePlayerRejoined = (data) => {
-      console.log('Player rejoined:', data);
       setPlayers(data.game.players);
     };
 
     const handleReconnectedToGame = (data) => {
-      console.log('Reconnected to game:', data);
       if (data.roomId === roomId) {
         setPlayers(data.game.players);
         setGameStatus(data.game.status);
@@ -161,7 +150,6 @@ const GameRoomPage = () => {
 
     // Add a new handler for getting game state on reload
     const handleGameState = (data) => {
-      console.log('Received game state:', data);
       if (data.roomId === roomId) {
         setPlayers(data.game.players);
         setGameStatus(data.game.status);
