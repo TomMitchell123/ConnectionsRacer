@@ -262,7 +262,7 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     import('socket.io-client').then(({ io }) => {
-      const newSocket = io(process.env.REACT_APP_SOCKET_URL || '');
+      const newSocket = io(process.env.REACT_APP_API_URL || 'http://localhost:5001');
       
       newSocket.on('connect', () => {
         setSocket(newSocket);

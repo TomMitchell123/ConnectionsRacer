@@ -5,8 +5,10 @@ const BASE_POINTS = 25;       // Base points for winning
 const MAX_POINTS = 50;        // Maximum points possible to gain/lose
 const K_FACTOR = 32;          // How volatile ratings are (higher = more movement)
 const COMPLETION_BONUS = 10;  // Bonus for completing the puzzle
-const TIME_FACTOR = 0.8;      // How much finishing time affects rating
+const TIME_FACTOR = 0.8;      // How much finishing time affects rating (higher = more impact)
 const MIN_PLAYERS_FOR_RATING = 2; // Minimum number of players needed for rating changes
+const BASE_TIME = 180;         // Reference time in seconds (3 minutes)
+const MAX_TIME_BONUS = 15;     // Maximum bonus points for fast completion
 
 /**
  * Calculate new ratings for players in a rated game
@@ -83,6 +85,31 @@ const calculateRatings = async (game) => {
         { rating: newRating },
         { new: true }
       );
+      
+      // Inside the calculateRatings function, modify the rating calculation for winners
+      if (isWinner) {
+        // Get the player's completion time in seconds
+        const timeTaken = player.finishTime && player.startTime ? 
+          (new Date(player.finishTime) - new Date(player.startTime)) / 1000 : 
+          BASE_TIME;
+        
+        // Calculate time bonus (faster = more points)
+        // This gives a bonus that decreases as time increases
+        let timeBonus = 0;
+        if (timeTaken < BASE_TIME) {
+          // Calculate bonus points based on how much faster than BASE_TIME
+          // The formula gives diminishing returns for very fast times
+          timeBonus = Math.min(
+            MAX_TIME_BONUS, 
+            Math.round(MAX_TIME_BONUS * Math.pow(1 - (timeTaken / BASE_TIME), TIME_FACTOR))
+          );
+        }
+        
+        // Add time bonus to rating change
+        ratingChange = BASE_POINTS + timeBonus;
+        
+        console.log(`Player ${dbPlayer.username} completed in ${timeTaken}s, time bonus: ${timeBonus}`);
+      }
       
       ratingChanges.push({
         userId: playerId,
