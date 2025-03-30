@@ -19,13 +19,11 @@ const LoginPage = () => {
   const formRef = useRef(null);
 
   useEffect(() => {
-    // Add a small delay to ensure the DOM is fully loaded
     const timer = setTimeout(() => {
-      const formElement = document.querySelector('.form');
-      if (formElement) {
-        formElement.classList.add('active');
+      if (formRef.current) {
+        formRef.current.classList.add('active');
       }
-    }, 100);
+    }, 300);
     
     return () => clearTimeout(timer);
   }, []);
@@ -102,7 +100,7 @@ const LoginPage = () => {
         <h1>Login</h1>
         {error && <div className="auth-error">{error}</div>}
         
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form ref={formRef} onSubmit={handleSubmit} className="auth-form form">
           <div className="form-group">
             <label htmlFor="usernameOrEmail">Username or Email</label>
             <input
@@ -160,7 +158,7 @@ const LoginPage = () => {
           <div className="resend-verification">
             <p>Didn't receive the email?</p>
             {resendSuccess ? (
-              <div className="email-sent-message">Email Sent!</div>
+              <div className="resend-success">Email Sent!</div>
             ) : (
               <button 
                 onClick={handleResendVerification}

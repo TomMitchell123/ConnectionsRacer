@@ -15,12 +15,10 @@ const RegisterForm = () => {
   const navigate = useNavigate();
   
   const validateUsername = (username) => {
-    // Check if username starts with "guest_" (case insensitive)
     if (/^guest_/i.test(username)) {
       return "Username cannot start with 'guest_'";
     }
     
-    // Add other username validations as needed
     if (username.length < 3) {
       return "Username must be at least 3 characters";
     }
@@ -29,26 +27,23 @@ const RegisterForm = () => {
       return "Username cannot exceed 20 characters";
     }
     
-    // Only allow alphanumeric characters and underscores
     if (!/^[a-zA-Z0-9_]+$/.test(username)) {
       return "Username can only contain letters, numbers, and underscores";
     }
     
-    return null; // No error
+    return null;
   };
   
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     
-    // Validate username
     const usernameError = validateUsername(username);
     if (usernameError) {
       setError(usernameError);
       return;
     }
     
-    // Validate password match
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return;

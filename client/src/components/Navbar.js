@@ -11,13 +11,10 @@ const Navbar = () => {
   const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
-    // Initialize dark mode state from localStorage and DOM state
     const savedDarkMode = localStorage.getItem('darkMode') === 'true';
     
-    // Make sure state matches what's in the DOM
     setDarkMode(savedDarkMode);
     
-    // Ensure DOM classes match the localStorage value
     if (savedDarkMode) {
       document.documentElement.classList.add('dark-mode');
       document.body.classList.add('dark-mode');
@@ -28,14 +25,11 @@ const Navbar = () => {
   }, []);
 
   const toggleDarkMode = () => {
-    // Get the current state from the DOM to ensure consistency
     const isDarkMode = document.documentElement.classList.contains('dark-mode');
     const newDarkMode = !isDarkMode;
     
-    // Update state
     setDarkMode(newDarkMode);
     
-    // Update DOM
     if (newDarkMode) {
       document.documentElement.classList.add('dark-mode');
       document.body.classList.add('dark-mode');
@@ -44,7 +38,6 @@ const Navbar = () => {
       document.body.classList.remove('dark-mode');
     }
     
-    // Update localStorage
     localStorage.setItem('darkMode', newDarkMode);
   };
 
@@ -84,7 +77,6 @@ const Navbar = () => {
         </div>
       </div>
       
-      {/* Dark mode toggle button - now positioned fixed at bottom right */}
       <button onClick={toggleDarkMode} className="theme-toggle-fixed">
         {darkMode ? '☀️' : '🌙'}
       </button>

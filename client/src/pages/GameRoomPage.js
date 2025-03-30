@@ -25,14 +25,11 @@ const GameRoomPage = () => {
       return;
     }
 
-
-    // If we have current game data, use it
     if (currentGame && currentGame.roomId === roomId) {
       setPlayers(currentGame.players);
       setGameStatus(currentGame.status);
-      setPuzzle(currentGame.puzzle); // Make sure puzzle is set from current game
+      setPuzzle(currentGame.puzzle);
       
-      // Check if current player is ready - use guestId from auth context
       const currentPlayer = currentGame.players.find(p => 
         (p.userId === (user?._id || null)) || (p.guestId === (isGuest ? guestId : null))
       );
@@ -40,11 +37,9 @@ const GameRoomPage = () => {
         setIsReady(currentPlayer.status === 'ready');
       }
     } else {
-      // Otherwise, try to join the room
       socket.emit('join_room', { roomId });
     }
 
-    // Listen for game updates
     const handlePlayerJoined = (data) => {
       setPlayers(data.game.players);
       setGameStatus(data.game.status);
@@ -59,7 +54,6 @@ const GameRoomPage = () => {
         setPlayers(data.game.players);
         setGameStatus(data.game.status);
         
-        // Check if current player is ready
         const currentPlayer = data.game.players.find(p => {
           if (p.userId && user?._id) {
             return p.userId === user._id;
@@ -81,7 +75,6 @@ const GameRoomPage = () => {
         setPlayers(data.game.players);
         setGameStatus(data.game.status);
         
-        // Check if current player is ready
         const currentPlayer = data.game.players.find(p => {
           if (p.userId && user?._id) {
             return p.userId === user._id;
@@ -114,21 +107,18 @@ const GameRoomPage = () => {
     const handleGameError = (error) => {
       console.error('Game error:');
       if (error.message === 'Authentication required') {
-        // Re-authenticate
         if (token) {
           socket.emit('authenticate', { token });
         } else if (isGuest && guestId) {
           socket.emit('authenticate', { isGuest: true, guestId });
         }
         
-        // Then try to join the room again after a short delay
         setTimeout(() => {
           socket.emit('join_room', { roomId });
         }, 1000);
       }
     };
 
-    // Add listener for player rejoined events
     const handlePlayerRejoined = (data) => {
       setPlayers(data.game.players);
     };
@@ -138,7 +128,6 @@ const GameRoomPage = () => {
         setPlayers(data.game.players);
         setGameStatus(data.game.status);
         
-        // Check if current player is ready
         const currentPlayer = data.game.players.find(p => 
           (p.userId === (user?._id || null)) || (p.guestId === (isGuest ? guestId : null))
         );
@@ -148,18 +137,15 @@ const GameRoomPage = () => {
       }
     };
 
-    // Add a new handler for getting game state on reload
     const handleGameState = (data) => {
       if (data.roomId === roomId) {
         setPlayers(data.game.players);
         setGameStatus(data.game.status);
         
-        // Important: Set the puzzle from the game state
         if (data.game.puzzle) {
           setPuzzle(data.game.puzzle);
         }
         
-        // Check if current player is ready
         const currentPlayer = data.game.players.find(p => 
           (p.userId === (user?._id || null)) || (p.guestId === (isGuest ? guestId : null))
         );
@@ -180,10 +166,8 @@ const GameRoomPage = () => {
     socket.on('reconnected_to_game', handleReconnectedToGame);
     socket.on('game_state', handleGameState);
 
-    // When component mounts or reloads, request the current game state
     socket.emit('get_game_state', { roomId });
 
-    // Add a delay when the component first mounts
     const timer = setTimeout(() => {
       setLoading(false);
     }, 1500);
@@ -204,17 +188,13 @@ const GameRoomPage = () => {
   }, [connected, socket, roomId, currentGame, user, isGuest, guestId]);
 
   const handleLeaveGame = async () => {
-    // Set leaving state to true to show loading indicator
     setIsLeaving(true);
     
-    // Wait for the leaveGame promise to resolve before navigating
     const success = await leaveGame();
     
-    // Only navigate if the leave was successful
     if (success) {
       navigate('/');
     } else {
-      // Reset the leaving state if unsuccessful
       setIsLeaving(false);
     }
   };
@@ -232,17 +212,15 @@ const GameRoomPage = () => {
   const handleCopyCode = () => {
     navigator.clipboard.writeText(roomId);
     setCopySuccess(true);
-    setTimeout(() => setCopySuccess(false), 2000); // Reset after 2 seconds
+    setTimeout(() => setCopySuccess(false), 2000);
   };
 
   const getPlayerName = (player) => {
-    // Always use the username if it exists
     if (player.username) {
       return player.username;
     } else if (player.userId && player.userId.username) {
       return player.userId.username;
     } else if (player.guestId) {
-      // This is a fallback that should rarely be needed now
       return `Guest_${player.guestId.substring(0, 6)}`;
     }
     return 'Player';

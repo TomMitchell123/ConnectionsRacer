@@ -8,38 +8,31 @@ const ConnectionsGrid = ({ roomId }) => {
   const [allWords, setAllWords] = useState([]);
   const [completedGroups, setCompletedGroups] = useState([]);
   
-  // Find current player
   const currentPlayer = game?.players.find(
     p => p.userId === game.currentPlayerId || p.guestId === game.currentPlayerId
   );
   
-  // Extract all words from connection groups
   useEffect(() => {
     if (game && game.connectionGroups) {
       const words = game.connectionGroups.flatMap(group => group.words);
-      // Shuffle words
+
       const shuffled = [...words].sort(() => Math.random() - 0.5);
       setAllWords(shuffled);
       
-      // Set completed groups for current player
       if (currentPlayer) {
         setCompletedGroups(currentPlayer.completedGroups || []);
       }
     }
   }, [game, currentPlayer]);
   
-  // Handle word selection
   const handleWordClick = (word) => {
     if (selectedWords.includes(word)) {
-      // Deselect word
       setSelectedWords(selectedWords.filter(w => w !== word));
     } else if (selectedWords.length < 4) {
-      // Select word
       setSelectedWords([...selectedWords, word]);
     }
   };
   
-  // Submit selected words
   const handleSubmit = () => {
     if (selectedWords.length === 4) {
       submitGuess(roomId, selectedWords);
@@ -47,10 +40,8 @@ const ConnectionsGrid = ({ roomId }) => {
     }
   };
   
-  // Shuffle remaining words
   const handleShuffle = () => {
     const remainingWords = allWords.filter(word => {
-      // Check if word is part of a completed group
       return !game.connectionGroups
         .filter(group => completedGroups.includes(group.category))
         .flatMap(group => group.words)
@@ -59,7 +50,6 @@ const ConnectionsGrid = ({ roomId }) => {
     
     const shuffled = [...remainingWords].sort(() => Math.random() - 0.5);
     
-    // Replace remaining words in allWords with shuffled ones
     const newAllWords = [...allWords];
     let shuffledIndex = 0;
     
@@ -77,7 +67,6 @@ const ConnectionsGrid = ({ roomId }) => {
     return <div>Loading game...</div>;
   }
   
-  // Filter out words that are part of completed groups
   const completedWords = game.connectionGroups
     .filter(group => completedGroups.includes(group.category))
     .flatMap(group => group.words);

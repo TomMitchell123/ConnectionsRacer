@@ -14,7 +14,6 @@ const PlayerList = ({ players }) => {
       <h3>Players</h3>
       <ul>
         {players.map((player, index) => {
-          // Find completed groups for this player
           const completedGroups = player.completedGroups || [];
           const totalGroups = game?.connectionGroups?.length || 4;
           

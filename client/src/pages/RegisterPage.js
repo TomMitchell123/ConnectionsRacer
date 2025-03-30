@@ -14,14 +14,11 @@ const RegisterPage = () => {
   const { register, playAsGuest } = useAuth();
   const navigate = useNavigate();
 
-  // Add the validateUsername function
   const validateUsername = (username) => {
-    // Check if username starts with "guest_" (case insensitive)
     if (/^guest_/i.test(username)) {
       return "Username cannot start with 'guest_'";
     }
     
-    // Add other username validations as needed
     if (username.length < 3) {
       return "Username must be at least 3 characters";
     }
@@ -30,12 +27,11 @@ const RegisterPage = () => {
       return "Username cannot exceed 20 characters";
     }
     
-    // Only allow alphanumeric characters and underscores
     if (!/^[a-zA-Z0-9_]+$/.test(username)) {
       return "Username can only contain letters, numbers, and underscores";
     }
     
-    return null; // No error
+    return null;
   };
 
   const handleSubmit = async (e) => {
@@ -46,14 +42,12 @@ const RegisterPage = () => {
       return;
     }
     
-    // Use the validateUsername function
     const usernameError = validateUsername(username);
     if (usernameError) {
       setError(usernameError);
       return;
     }
     
-    // Check password length
     if (password.length < 6) {
       setError('Password must be at least 6 characters');
       return;
@@ -70,7 +64,6 @@ const RegisterPage = () => {
       const result = await register(username, email, password);
       if (result.success) {
         setSuccess('Registration successful! Please check your email to verify your account.');
-        // Don't navigate away - let the user see the success message
       } else {
         setError(result.message || 'Registration failed. Username or email is already taken.');
       }

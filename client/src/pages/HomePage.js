@@ -22,22 +22,18 @@ const HomePage = () => {
   const [isPublic, setIsPublic] = useState(true);
   const [isRated, setIsRated] = useState(false);
 
-  // Check if user is in an active game when component mounts
   useEffect(() => {
     if (checkIsAuthenticated() && checkActiveGame()) {
-      // Show a banner or notification instead of immediately redirecting
       console.log('User has an active game:', currentGame?.roomId);
     }
   }, [checkIsAuthenticated, checkActiveGame, currentGame]);
 
-  // Fetch public games when component mounts
   useEffect(() => {
     if (checkIsAuthenticated() && socket && connected) {
       socket.emit('get_public_games');
     }
   }, [checkIsAuthenticated, socket, connected]);
 
-  // Add a function to return to active game
   const handleReturnToGame = () => {
     returnToActiveGame();
   };
@@ -68,7 +64,6 @@ const HomePage = () => {
     navigate('/login');
   };
 
-  // If user is not authenticated, show login/guest options
   if (!checkIsAuthenticated()) {
     return (
       <div className="home-container">
@@ -113,7 +108,6 @@ const HomePage = () => {
     );
   }
 
-  // If user is authenticated, show the main UI
   return (
     <div className="home-container">
       <div className="home-header">
@@ -121,7 +115,6 @@ const HomePage = () => {
         <h2>Race to solve word connections puzzles!</h2>
       </div>
 
-      {/* Active Game Banner - show if user is in a game */}
       {checkActiveGame() && (
         <div className="active-game-banner">
           <p>You have an active game in progress</p>
@@ -148,7 +141,6 @@ const HomePage = () => {
               <span className="form-check-label">Public Game</span>
             </label>
             
-            {/* Only show Rated Game option for logged-in users */}
             {!isGuest && (
               <label className="form-check">
                 <input 
@@ -187,7 +179,6 @@ const HomePage = () => {
         </div>
       </div>
 
-      {/* Public Games List */}
       <div className="public-games-section">
         <h2>Open Public Games</h2>
         <div className="public-games-list">
@@ -208,21 +199,12 @@ const HomePage = () => {
               </thead>
               <tbody>
                 {publicGames.map(game => {
-                  // Find host player
                   const host = game.players.find(p => p.isHost);
                   const hostName = host ? host.username : 'Unknown';
-                  
-                  // Check if game is for guests only or registered users only
                   const gameType = game.guestOnly ? 'Guest Game' : 
                                   (game.isRated ? 'Rated' : 'Standard');
-                  
-                  // Get the max players (default to 4 if not specified)
                   const maxPlayers = game.maxPlayers || 4;
-                  
-                  // Check if game is full
                   const isFull = game.players.length >= maxPlayers;
-                  
-                  // UPDATED LOGIC: Guests can only join guest games, logged-in users can join any game
                   const canJoin = isGuest ? game.guestOnly : true;
                   
                   return (

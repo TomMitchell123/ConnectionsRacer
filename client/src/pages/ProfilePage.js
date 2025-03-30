@@ -13,7 +13,7 @@ const ProfilePage = () => {
   const [error, setError] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
   const maxRetries = 5;
-  const retryDelay = 1500; // 1.5 seconds between retries
+  const retryDelay = 1500;
   const apiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001';
   const [expandedGame, setExpandedGame] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -28,14 +28,12 @@ const ProfilePage = () => {
         setLoading(true);
         setError(null);
         
-        // If viewing own profile and we already have the data
         if (currentUser && username === currentUser.username) {
           setUser(currentUser);
           setLoading(false);
           return;
         }
         
-        // Otherwise fetch from API
         const config = {
           headers: { 'x-auth-token': token }
         };
@@ -50,7 +48,6 @@ const ProfilePage = () => {
         console.error('Error fetching profile:');
         
         if (isMounted) {
-          // Check specifically for 404 errors
           if (err.response && err.response.status === 404) {
             setError(`User "${username}" not found`);
           } else {
@@ -82,18 +79,15 @@ const ProfilePage = () => {
     }
   }, [user]);
 
-  // Manual retry handler
   const handleRetry = () => {
-    // If we're in the middle of editing a username, just clear the error
     if (isEditing) {
       setError(null);
       return;
     }
     
-    // Otherwise, retry loading the profile
     setError(null);
     setLoading(true);
-    setRetryCount(0); // Reset retry count to start fresh
+    setRetryCount(0);
   };
 
   const formatDate = (dateString) => {
@@ -117,7 +111,6 @@ const ProfilePage = () => {
   const formatSubmissionTime = (timeValue) => {
     if (!timeValue && timeValue !== 0) return '--:--';
     
-    // It's a number of seconds
     const minutes = Math.floor(timeValue / 60);
     const secs = Math.floor(timeValue % 60);
     const tenths = Math.floor((timeValue % 1) * 10);
@@ -154,7 +147,6 @@ const ProfilePage = () => {
     }
     
     try {
-      // Use a local loading state instead of the page loading state
       const saveButton = document.querySelector('.save-button');
       if (saveButton) saveButton.textContent = 'Saving...';
       
@@ -180,9 +172,7 @@ const ProfilePage = () => {
     }
   };
 
-  // Add this validation function if not already present
   const validateUsername = (username) => {
-    // Check if username starts with "guest_" (case insensitive)
     if (/^guest_/i.test(username)) {
       return "Username cannot start with 'guest_'";
     }
@@ -195,12 +185,11 @@ const ProfilePage = () => {
       return "Username cannot exceed 20 characters";
     }
     
-    // Only allow alphanumeric characters and underscores
     if (!/^[a-zA-Z0-9_]+$/.test(username)) {
       return "Username can only contain letters, numbers, and underscores";
     }
     
-    return null; // No error
+    return null;
   };
 
   if (loading) {
@@ -307,7 +296,6 @@ const ProfilePage = () => {
             {user.gameHistory && user.gameHistory.length > 0 ? (
               <div className="game-history-list">
                 {user.gameHistory.map((game, index) => {
-                  // Determine if this should be a win based on completed categories
                   const shouldBeWin = (game.completedCategories === 4 || game.completedCategories === '4/4');
                   const displayResult = shouldBeWin ? 'SOLVED' : 'FAILED';
                   

@@ -19,26 +19,23 @@ export const GameProvider = ({ children }) => {
   const [gameOperationInProgress, setGameOperationInProgress] = useState(false);
   const gameOperationQueue = useRef([]);
 
-  // Initialize socket connection
   useEffect(() => {
-    // Only connect if user is authenticated (logged in or guest)
     if (!checkIsAuthenticated()) {
       return;
     }
 
-    
     const newSocket = io(process.env.REACT_APP_API_URL || 'http://localhost:5001', {
-      transports: ['websocket'],
+      transports: ['websocket', 'polling'],
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: 5,
-      reconnectionDelay: 1000
+      reconnectionDelay: 1000,
+      path: '/socket.io/'
     });
 
     newSocket.on('connect', () => {
       setConnected(true);
       
-      // Authenticate with the server
       if (token) {
         newSocket.emit('authenticate', { token });
       } else if (isGuest && guestId) {
@@ -46,27 +43,23 @@ export const GameProvider = ({ children }) => {
       }
     });
 
-    // Add a reconnect event handler
     newSocket.on('reconnect', () => {
       
-      // Re-authenticate after reconnection
       if (token) {
         newSocket.emit('authenticate', { token });
       } else if (isGuest && guestId) {
         newSocket.emit('authenticate', { isGuest: true, guestId });
       }
       
-      // If we were in a game, try to rejoin it
       if (currentGame && currentGame.roomId) {
         setTimeout(() => {
           newSocket.emit('rejoin_room', { 
             roomId: currentGame.roomId,
             guestId: isGuest ? guestId : null 
           });
-        }, 1000); // Small delay to ensure authentication completes first
+        }, 1000);
       }
       
-      // Request the latest public games list
       setTimeout(() => {
         newSocket.emit('get_public_games');
       }, 1500);
@@ -103,15 +96,12 @@ export const GameProvider = ({ children }) => {
       console.error('Game error:');
       alert(data.message);
       
-      // If the error includes a gameId, it means we're already in that game
       if (data.gameId) {
-        // Check if we have that game in our state
         const storedGame = sessionStorage.getItem('currentGame');
         if (storedGame) {
           try {
             const parsedGame = JSON.parse(storedGame);
             if (parsedGame.roomId === data.gameId) {
-              // We have the game in our state, offer to return to it
               if (window.confirm('Return to your existing game?')) {
                 returnToActiveGame();
               }
@@ -130,34 +120,27 @@ export const GameProvider = ({ children }) => {
     newSocket.on('forced_disconnect', (data) => {
       alert(data.message);
       
-      // Clear current game state
       setCurrentGameWithStorage(null);
       
-      // Redirect to home page
       navigate('/');
       
-      // Reconnect the socket (this will create a new session)
       newSocket.connect();
     });
 
     newSocket.on('player_left', (data) => {
       
-      // Check if the player that left is the current user
       const currentUserId = isGuest ? guestId : user?._id;
       const playerId = data.playerId;
       
       if (currentUserId === playerId && currentGame) {
         setCurrentGameWithStorage(null);
       } else if (currentGame && currentGame.roomId === data.game.roomId) {
-        // If it's another player who left but we're still in the game,
-        // update our current game state with the new player list
         setCurrentGameWithStorage(data.game);
       }
     });
 
     setSocket(newSocket);
 
-    // Proper cleanup
     return () => {
       if (newSocket) {
         newSocket.disconnect();
@@ -165,10 +148,8 @@ export const GameProvider = ({ children }) => {
     };
   }, [token, isGuest, guestId, checkIsAuthenticated, navigate]);
 
-  // Add a socket listener for public games updates
   useEffect(() => {
     if (socket && connected) {
-      // Listen for public games updates
       const handlePublicGamesUpdate = (data) => {
         setPublicGames(data.games || []);
       };
@@ -181,12 +162,10 @@ export const GameProvider = ({ children }) => {
     }
   }, [socket, connected]);
 
-  // Add this function to check if user is in a game
   const checkActiveGame = () => {
     return currentGame !== null;
   };
 
-  // Add this function to navigate back to active game
   const returnToActiveGame = () => {
     if (currentGame && currentGame.roomId) {
       navigate(`/game/${currentGame.roomId}`);
@@ -195,7 +174,6 @@ export const GameProvider = ({ children }) => {
     return false;
   };
 
-  // Update the createGame function to check if already in a game
   const createGame = (options) => {
     if (checkActiveGame()) {
       if (window.confirm('You are already in a game. Return to that game?')) {
@@ -212,7 +190,6 @@ export const GameProvider = ({ children }) => {
     }
 
     try {
-      // If user is a guest, force guestOnly to true
       if (isGuest) {
         options.guestOnly = true;
       }
@@ -223,20 +200,17 @@ export const GameProvider = ({ children }) => {
     }
   };
 
-  // Function to process the operation queue
   const processGameOperationQueue = () => {
     if (gameOperationQueue.current.length > 0 && !gameOperationInProgress) {
       setGameOperationInProgress(true);
       const nextOperation = gameOperationQueue.current.shift();
       nextOperation().finally(() => {
         setGameOperationInProgress(false);
-        // Process next operation in queue
         setTimeout(processGameOperationQueue, 800);
       });
     }
   };
 
-  // Queue a game operation
   const queueGameOperation = (operation) => {
     return new Promise((resolve) => {
       gameOperationQueue.current.push(async () => {
@@ -253,7 +227,6 @@ export const GameProvider = ({ children }) => {
     });
   };
 
-  // Update joinGame to use the queue
   const joinGame = (roomId) => {
     return queueGameOperation(async () => {
       if (!socket || !connected) {
@@ -261,12 +234,9 @@ export const GameProvider = ({ children }) => {
         return Promise.resolve(false);
       }
 
-      // Set processing flag to prevent rapid actions
       setIsProcessingGameAction(true);
       
-      // Create a promise that resolves when we get a response
       return new Promise((resolve) => {
-        // Listen for game_error events
         const handleGameError = (data) => {
           alert(data.message);
           setIsProcessingGameAction(false);
@@ -275,7 +245,6 @@ export const GameProvider = ({ children }) => {
           resolve(false);
         };
         
-        // Listen for successful join
         const handleRoomJoined = (data) => {
           setIsProcessingGameAction(false);
           socket.off('game_error', handleGameError);
@@ -283,14 +252,11 @@ export const GameProvider = ({ children }) => {
           resolve(true);
         };
         
-        // Set up listeners
         socket.on('game_error', handleGameError);
         socket.on('room_joined', handleRoomJoined);
         
-        // Emit the join_room event
         socket.emit('join_room', { roomId });
         
-        // Set a timeout in case we don't get a response
         setTimeout(() => {
           socket.off('game_error', handleGameError);
           socket.off('room_joined', handleRoomJoined);
@@ -301,37 +267,25 @@ export const GameProvider = ({ children }) => {
     });
   };
 
-  // Request list of public games
   const fetchPublicGames = () => {
     if (socket && connected) {
       socket.emit('get_public_games');
     }
   };
 
-  // Update leaveGame to use the queue
   const leaveGame = () => {
     return queueGameOperation(async () => {
-      // Existing leave logic
-      // ...
-      
-      // Create a promise that resolves when the server confirms the leave
       return new Promise((resolve) => {
-        // Add a forced delay before actually leaving
-        
         setTimeout(() => {
           
-          // Clear the game state immediately on the client side
           setCurrentGameWithStorage(null);
           
-          // Send the leave request to the server
           socket.emit('leave_room', { roomId: currentGame.roomId });
           
-          // Reset the processing flag
           setTimeout(() => {
             setIsProcessingGameAction(false);
           }, 1000);
           
-          // Resolve the promise
           resolve(true);
         }, 2000);
       });
@@ -347,7 +301,6 @@ export const GameProvider = ({ children }) => {
     }
   };
 
-  // Initialize from sessionStorage
   useEffect(() => {
     const storedGame = sessionStorage.getItem('currentGame');
     if (storedGame) {

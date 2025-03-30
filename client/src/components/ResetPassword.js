@@ -32,7 +32,6 @@ const ResetPassword = () => {
       const response = await axios.post(`/api/auth/reset-password/${token}`, { password });
       setMessage(response.data.message || 'Password reset successful');
       
-      // Redirect to login after 3 seconds
       setTimeout(() => {
         navigate('/login');
       }, 3000);

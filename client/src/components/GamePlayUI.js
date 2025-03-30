@@ -19,7 +19,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   const [oneAwayMessage, setOneAwayMessage] = useState(null);
   const shuffledState = useRef(null);
   const wordGridRef = useRef(null);
-  const wordIndicesRef = useRef(null); // Store original word indices
+  const wordIndicesRef = useRef(null); 
   const originalPuzzleRef = useRef(null);
   const [isPlayerDone, setIsPlayerDone] = useState(false);
   const navigate = useNavigate();
@@ -29,25 +29,25 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   const [isLeaving, setIsLeaving] = useState(false);
   const [showUnfoundCategories, setShowUnfoundCategories] = useState(false);
   
-  // Get current player ID
+  
   const currentPlayerId = user?._id || (isGuest ? guestId : null);
   
-  // Category colors
+ 
   const categoryColors = {
-    0: '#f5e07e', // Yellow
-    1: '#a7c268', // Green
-    2: '#b4c3e4', // Blue
-    3: '#b283c1'  // Purple
+    0: '#f5e07e', 
+    1: '#a7c268', 
+    2: '#b4c3e4', 
+    3: '#b283c1'  
   };
   
-  // Store shuffle state in localStorage when it changes
+  
   useEffect(() => {
     if (shuffledState.current) {
       localStorage.setItem(`shuffle-${roomId}`, JSON.stringify(shuffledState.current));
     }
   }, [shuffledState.current, roomId]);
   
-  // Add a new useEffect to save foundGroups to localStorage when they change
+ 
   useEffect(() => {
     if (foundGroups.length > 0) {
       localStorage.setItem(`foundGroups-${roomId}`, JSON.stringify(foundGroups));
@@ -57,49 +57,49 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   useEffect(() => {
     if (!socket) return;
     
-    // Request game state only once when component mounts
+    
     if (!isInitialized) {
       socket.emit('get_game_state', { roomId });
       setIsInitialized(true);
       
-      // Try to load saved shuffle state from localStorage
+      
       const savedShuffle = localStorage.getItem(`shuffle-${roomId}`);
       if (savedShuffle) {
         shuffledState.current = JSON.parse(savedShuffle);
       }
       
-      // Try to load saved found groups from localStorage
+     
       const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
       if (savedFoundGroups) {
         setFoundGroups(JSON.parse(savedFoundGroups));
       }
       
-      // Load timer start time from localStorage
+     
       const savedStartTime = localStorage.getItem(`timer-start-${roomId}`);
       if (savedStartTime) {
-        // If we have a saved start time, the game is already running
+       
         setIsTimerRunning(true);
       }
     }
     
-    // Listen for game state updates
+   
     const handleGameState = (data) => {
       if (data.roomId === roomId) {
         
-        // Store the original puzzle if we haven't already
+        
         if (!originalPuzzleRef.current && data.game.puzzle) {
           originalPuzzleRef.current = data.game.puzzle;
         }
         
-        // Use our stored puzzle if available, otherwise use the one from the server
+       
         const puzzleToUse = originalPuzzleRef.current || data.game.puzzle;
         
-        // Set words from puzzle
+       
         if (puzzleToUse && puzzleToUse.words) {
           setWords(puzzleToUse.words);
         }
         
-        // Set player lives
+       
         const livesData = {};
         data.game.players.forEach(player => {
           const playerId = player.userId || player.guestId;
@@ -107,7 +107,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         });
         setPlayerLives(livesData);
         
-        // Set completed categories
+       
         const categoriesData = {};
         data.game.players.forEach(player => {
           const playerId = player.userId || player.guestId;
@@ -119,11 +119,11 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         });
         setCompletedCategories(categoriesData);
         
-        // Set found groups for current player
+       
         if (currentPlayerId && categoriesData[currentPlayerId] && categoriesData[currentPlayerId].length > 0) {
           const playerCategories = categoriesData[currentPlayerId];
           
-          // Create found groups only for categories the current player has found
+          
           const playerFoundGroups = [];
           
           playerCategories.forEach(categoryIndex => {
@@ -142,18 +142,18 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
             }
           });
           
-          // Only update foundGroups if we have new groups or if foundGroups is empty
+          
           if (playerFoundGroups.length > 0 && (foundGroups.length === 0 || 
               playerFoundGroups.length !== foundGroups.length)) {
             setFoundGroups(playerFoundGroups);
-            // Also save to localStorage
+            
             localStorage.setItem(`foundGroups-${roomId}`, JSON.stringify(playerFoundGroups));
           }
         }
       }
     };
     
-    // Listen for player progress updates
+    
     const handlePlayerProgress = (data) => {
       setPlayerProgress(prev => ({
         ...prev,
@@ -161,17 +161,17 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       }));
     };
     
-    // Listen for player lives updates
+    
     const handlePlayerLives = (data) => {
-      // If it's the current player and lives decreased, trigger shake animation
+      
       if (data.playerId === currentPlayerId) {
         const currentLives = playerLives[currentPlayerId] || 4;
         if (data.lives < currentLives) {
-          // Trigger shake animation
+         
           setIsShaking(true);
           setTimeout(() => setIsShaking(false), 500);
           
-          // Clear selected words
+         
           setSelectedWords([]);
         }
       }
@@ -182,22 +182,22 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       }));
     };
     
-    // Listen for connection error
+   
     const handleConnectionError = () => {
-      // Trigger shake animation
+      
       setIsShaking(true);
       setTimeout(() => setIsShaking(false), 500);
       
-      // Clear selected words
+      
       setSelectedWords([]);
     };
     
-    // Listen for completed categories
+   
     const handleCompletedCategory = (data) => {
-      // Update player's completed categories
+      
       setCompletedCategories(prev => {
         const playerCategories = prev[data.playerId] || [];
-        // Only add if not already in the array
+        
         if (!playerCategories.includes(data.categoryIndex)) {
           return {
             ...prev,
@@ -207,11 +207,11 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         return prev;
       });
       
-      // Add to found groups - only if it's the current player
+    
       if (data.playerId === currentPlayerId && data.words && data.categoryName) {
         
         setFoundGroups(prev => {
-          // Check if this category is already in foundGroups
+         
           const exists = prev.some(group => group.categoryIndex === data.categoryIndex);
           if (!exists) {
             const newFoundGroups = [
@@ -224,7 +224,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
               }
             ];
             
-            // Save to localStorage
+            
             localStorage.setItem(`foundGroups-${roomId}`, JSON.stringify(newFoundGroups));
             
             return newFoundGroups;
@@ -232,13 +232,13 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
           return prev;
         });
         
-        // Clear selected words when a category is found
+       
         setSelectedWords([]);
       }
       
-      // If it's the current player's submission that succeeded
+    
       if (data.playerId === currentPlayerId) {
-        // Update the last submission with the result
+        
         setSubmissionHistory(prev => {
           if (prev.length === 0) return prev;
           
@@ -251,7 +251,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
             categoryIndex: data.categoryIndex
           };
           
-          // Save updated history
+        
           localStorage.setItem(`submissions-${roomId}`, JSON.stringify(updated));
           
           return updated;
@@ -259,9 +259,9 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       }
     };
     
-    // Listen for connection incorrect events
+    
     const handleConnectionIncorrect = (data) => {
-      // Update the last submission with the result
+     
       setSubmissionHistory(prev => {
         if (prev.length === 0) return prev;
         
@@ -273,58 +273,53 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
           oneAway: data.oneAway || false
         };
         
-        // Save updated history
+       
         localStorage.setItem(`submissions-${roomId}`, JSON.stringify(updated));
         
         return updated;
       });
       
-      // If it's a one-away message, show it
+    
       if (data.oneAway) {
         setOneAwayMessage("one away!");
-        // Clear the message after 3 seconds
         setTimeout(() => setOneAwayMessage(null), 3000);
       }
       
-      // Trigger shake animation
+     
       setIsShaking(true);
       setTimeout(() => setIsShaking(false), 500);
       
-      // Clear selected words
+      
       setSelectedWords([]);
     };
     
-    // Listen for game completion
+    
     const handleGameCompleted = (data) => {
       
-      // Check if we have results data
+    
       if (data.results) {
         
-        // Find current player in results
+       
         const currentPlayerResult = data.results.find(p => 
           p.userId === currentPlayerId || p.guestId === currentPlayerId
         );
         
         
-        // Check if we need to refresh profile data
         if (currentPlayerResult && !currentPlayerResult.isGuest) {
         }
       }
       
-      // Rest of your handler...
+    
     };
     
-    // Listen for game_start event
     socket.on('game_start', () => {
       setIsTimerRunning(true);
     });
     
-    // Listen for event
     socket.on('game_completed', () => {
       setIsTimerRunning(false);
     });
     
-    // Listen for player_completed event for current player
     socket.on('player_completed', (data) => {
       if (data.playerId === currentPlayerId) {
         setIsTimerRunning(false);
@@ -350,38 +345,38 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       socket.off('game_start');
       socket.off('player_completed');
       
-      // Add a listener for game completion to clear localStorage
+    
       socket.on('game_completed', () => {
         localStorage.removeItem(`shuffle-${roomId}`);
       });
     };
   }, [socket, roomId, categoryColors, currentPlayerId, isInitialized]);
   
-  // Add a useEffect to determine when a player is done
+  
   useEffect(() => {
-    // Player is done if they have no lives or have completed all categories
+   
     const playerHasNoLives = (playerLives[currentPlayerId] || 0) <= 0;
     const allCategoriesFound = foundGroups.length === 4;
     
     setIsPlayerDone(playerHasNoLives || allCategoriesFound);
     
-    // Show unfound categories when player has no lives
+  
     setShowUnfoundCategories(playerHasNoLives);
   }, [playerLives, foundGroups, currentPlayerId]);
   
   const handleWordClick = (word) => {
-    // Don't allow selecting words that are part of found groups
+   
     const isWordInFoundGroup = foundGroups.some(group => 
       group.words.includes(word)
     );
     
     if (isWordInFoundGroup) return;
     
-    // Toggle word selection
+   
     if (selectedWords.includes(word)) {
       setSelectedWords(selectedWords.filter(w => w !== word));
     } else {
-      // Only allow selecting up to 4 words at a time
+   
       if (selectedWords.length < 4) {
         const newSelectedWords = [...selectedWords, word];
         setSelectedWords(newSelectedWords);
@@ -390,13 +385,13 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
   };
   
   const handleSubmit = () => {
-    // Don't allow submission if player has no lives
+  
     const currentPlayerLives = playerLives[currentPlayerId] || 0;
     if (currentPlayerLives <= 0) return;
     
     if (selectedWords.length === 4) {
       
-      // Record this submission in history
+      
       const submission = {
         words: [...selectedWords],
         time: currentTime,
@@ -405,7 +400,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       
       setSubmissionHistory(prev => [...prev, submission]);
       
-      // Save submission history to localStorage
+    
       localStorage.setItem(`submissions-${roomId}`, JSON.stringify([...submissionHistory, submission]));
       
       socket.emit('submit_connection', { 
@@ -413,27 +408,26 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         words: selectedWords,
         submissionTime: currentTime
       });
-      // Don't clear selected words here - we'll clear them when we get a response
+    
     }
   };
   
   const handleShuffle = () => {
-    // Get only the words that haven't been found yet
+   
     const remainingWords = getRemainingWords();
     
-    // Shuffle the remaining words
+    
     const shuffledRemaining = [...remainingWords].sort(() => Math.random() - 0.5);
     
-    // Create a new array with only the remaining words
+    
     shuffledState.current = shuffledRemaining;
     
-    // Save to localStorage
+    
     localStorage.setItem(`shuffle-${roomId}`, JSON.stringify(shuffledRemaining));
     
-    // Update state
+   
     setWords(shuffledRemaining);
     
-    // Update selected words to match their new positions
     const newSelectedWords = [];
     shuffledRemaining.forEach(word => {
       if (selectedWords.includes(word)) {
@@ -451,7 +445,7 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     return user?._id;
   };
   
-  // Render category badges for a player
+ 
   const renderCategoryBadges = (playerId) => {
     const categories = completedCategories[playerId] || [];
     
@@ -470,75 +464,65 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     );
   };
   
-  // Get remaining words (words not in found groups)
+  
   const getRemainingWords = () => {
     const foundWords = foundGroups.flatMap(group => group.words);
     return words.filter(word => !foundWords.includes(word));
   };
   
-  // Check if current player has lives
+  
   const hasLives = () => {
     const lives = playerLives[currentPlayerId] || 0;
     return lives > 0;
   };
   
   
-  // Function to handle returning to lobby
+  
   const handleBackToLobby = async () => {
-    // Set a leaving state to trigger the loading screen
+   
     setIsLeaving(true);
     
     try {
-      // Use the same leaveGame function that the Leave Game button uses
+      
       const success = await leaveGame();
       
-      // Only navigate if the leave was successful
+  
       if (success) {
-        // Navigate back to the home page
-        navigate('/');
-      } else {
-        // If leaveGame fails but we still want to exit, force navigation
         
-        // Clear any local storage related to this game
+        navigate('/');
+      } else { 
+       
         const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
 
         localStorage.removeItem(`shuffle-${roomId}`);
         localStorage.removeItem(`submissions-${roomId}`);
         localStorage.removeItem(`timer-start-${roomId}`);
 
-        // If we had foundGroups, restore them
         if (savedFoundGroups) {
           localStorage.setItem(`foundGroups-${roomId}`, savedFoundGroups);
         }
         
-        // Navigate anyway
         navigate('/');
       }
     } catch (error) {
-      // Force navigation on error
       navigate('/');
     } finally {
-      // Reset the leaving state if we're still on this page
       setIsLeaving(false);
     }
   };
   
-  // Add a function to handle deselecting all words
   const handleDeselectAll = () => {
     if (selectedWords.length > 0) {
       setSelectedWords([]);
     }
   };
   
-  // Add this to your useEffect that listens for game events
   useEffect(() => {
     if (!socket) return;
     
-    // Listen for game completion events
     socket.on('game_completed', (data) => {
       if (data.roomId === roomId) {
         setIsTimerRunning(false);
-        // Clear the saved start time
         localStorage.removeItem(`timer-start-${roomId}`);
       }
     });
@@ -546,7 +530,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     socket.on('player_completed', (data) => {
       if (data.playerId === currentPlayerId) {
         setIsTimerRunning(false);
-        // Clear the saved start time
         localStorage.removeItem(`timer-start-${roomId}`);
       }
     });
@@ -557,19 +540,15 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     };
   }, [socket, roomId, currentPlayerId]);
   
-  // Add this handler for timer updates
   const handleTimeUpdate = (time) => {
     setCurrentTime(time);
   };
   
-  // Add this to your useEffect that initializes the component
   useEffect(() => {
-    // When the component mounts, request the latest game state from the server
     if (socket && roomId) {
       socket.emit('get_game_state', { roomId });
     }
     
-    // Only use localStorage as a fallback if server data isn't available
     const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
     if (savedFoundGroups && foundGroups.length === 0) {
       try {
@@ -579,7 +558,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       }
     }
     
-    // Try to load submission history from localStorage
     const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
     if (savedSubmissions) {
       try {
@@ -593,7 +571,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     }
   }, [roomId, socket, foundGroups.length]);
   
-  // Format time in MM:SS.T format
   const formatTime = (seconds) => {
     if (!seconds && seconds !== 0) return '--:--';
     
@@ -604,15 +581,12 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
     return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
   };
   
-  // Add this to your useEffect that handles socket events
   useEffect(() => {
     if (!socket) return;
     
-    // Listen for game state updates
     socket.on('game_state', (data) => {
       if (data.roomId === roomId) {
         
-        // Find the current player in the game data
         const currentPlayer = data.game.players.find(player => {
           if (isGuest) {
             return player.guestId === currentPlayerId;
@@ -621,10 +595,8 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
           }
         });
         
-        // If we found the current player and they have submissions, update the submission history
         if (currentPlayer && currentPlayer.submissions && currentPlayer.submissions.length > 0) {
           
-          // Format the submissions to match our client-side format
           const formattedSubmissions = currentPlayer.submissions.map(sub => ({
             words: sub.words,
             time: sub.elapsedSeconds || 0,
@@ -636,10 +608,8 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
           
           setSubmissionHistory(formattedSubmissions);
           
-          // Also update localStorage
           localStorage.setItem(`submissions-${roomId}`, JSON.stringify(formattedSubmissions));
         } else {
-          // Try to load from localStorage as a fallback
           const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
           if (savedSubmissions) {
             try {
@@ -655,24 +625,19 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       }
     });
     
-    // ... other socket event handlers
     
     return () => {
       socket.off('game_state');
-      // ... other cleanup
     };
   }, [socket, roomId, currentPlayerId, isGuest]);
   
-  // Get unfound categories
   const getUnfoundCategories = () => {
     if (!originalPuzzleRef.current) return [];
     
     const puzzle = originalPuzzleRef.current;
     
-    // Get indices of categories the player has already found
     const foundCategoryIndices = foundGroups.map(group => group.categoryIndex);
     
-    // Get unfound category data
     return Array.from({ length: 4 }, (_, index) => {
       if (!foundCategoryIndices.includes(index)) {
         const connection = puzzle.connections[index];
@@ -727,7 +692,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         </div>
       </div>
       
-      {/* Display found groups */}
       <div className="found-groups">
         {foundGroups.map((group, index) => (
           <div 
@@ -743,7 +707,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         ))}
       </div>
       
-      {/* Word grid with overlay message at the top */}
       <div className="word-grid-container">
         {oneAwayMessage && (
           <div className="one-away-overlay">
@@ -774,7 +737,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
             ref={wordGridRef}
             className={`word-grid ${isShaking ? 'shake' : ''}`}
           >
-            {/* Only render words that aren't in found groups */}
             {getRemainingWords().map((word, index) => (
               <div 
                 key={index}
@@ -800,7 +762,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
           Shuffle
         </button>
         
-        {/* Add the new Deselect All button */}
         <button 
           className={`deselect-button ${selectedWords.length > 0 ? 'active' : 'disabled'}`}
           onClick={handleDeselectAll}
@@ -824,7 +785,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         </div>
       )}
       
-      {/* Only show Back to Lobby when player is done */}
       {isPlayerDone && (
         <button 
           className="back-to-lobby-button"

@@ -4,7 +4,6 @@ import axios from 'axios';
 
 const AuthContext = createContext();
 
-// Set the base URL for all axios requests
 axios.defaults.baseURL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
 export const useAuth = () => useContext(AuthContext);
@@ -19,12 +18,10 @@ export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
   const [socket, setSocket] = useState(null);
 
-  // Check if user is authenticated
   const checkIsAuthenticated = () => {
     return !!token || isGuest;
   };
 
-  // Load user data on mount or token change
   useEffect(() => {
     const loadUser = async () => {
       if (token) {
@@ -52,7 +49,6 @@ export const AuthProvider = ({ children }) => {
     }
   }, [token]);
 
-  // Login user
   const login = async (usernameOrEmail, password) => {
     try {
       const res = await axios.post('/api/auth/login', { usernameOrEmail, password });
@@ -78,15 +74,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Register user
   const register = async (usernameOrData, email, password) => {
     try {
       let userData;
       
-      // Check if first parameter is an object or a string
       if (typeof usernameOrData === 'object') {
         userData = usernameOrData;
-        // Trim password if it exists
         if (userData.password) {
           userData.password = userData.password.trim();
         }
@@ -101,12 +94,10 @@ export const AuthProvider = ({ children }) => {
       
       const res = await axios.post('/api/auth/register', userData);
       
-      // Only set token if no verification is required
       if (res.data && res.data.token && !res.data.requiresVerification) {
         localStorage.setItem('token', res.data.token);
         setToken(res.data.token);
         
-        // Clear any guest data
         localStorage.removeItem('isGuest');
         localStorage.removeItem('guestId');
         setIsGuest(false);
@@ -127,7 +118,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Logout user
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('isGuest');
@@ -139,13 +129,10 @@ export const AuthProvider = ({ children }) => {
     navigate('/');
   };
 
-  // Play as guest
   const playAsGuest = () => {
-    // Generate a unique guest ID if one doesn't exist
     const existingGuestId = localStorage.getItem('guestId');
     const newGuestId = existingGuestId || Math.random().toString(36).substring(2);
     
-    // Store in localStorage for persistence
     if (!existingGuestId) {
       localStorage.setItem('guestId', newGuestId);
     }
@@ -155,7 +142,6 @@ export const AuthProvider = ({ children }) => {
     setIsAuthenticated(true);
   };
 
-  // Exit guest mode
   const exitGuestMode = () => {
     localStorage.removeItem('isGuest');
     localStorage.removeItem('guestId');
@@ -164,7 +150,6 @@ export const AuthProvider = ({ children }) => {
     navigate('/login');
   };
 
-  // Fetch user data
   const fetchUserData = async () => {
     if (!token) return null;
     
@@ -179,7 +164,6 @@ export const AuthProvider = ({ children }) => {
       return res.data;
     } catch (err) {
       console.error('Error fetching user data:');
-      // If there's an error (like invalid token), clear the token
       localStorage.removeItem('token');
       setToken(null);
       setUser(null);
@@ -187,46 +171,35 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Initialize auth state from localStorage on mount
   useEffect(() => {
     const storedGuestId = localStorage.getItem('guestId');
     const storedToken = localStorage.getItem('token');
     
     if (storedToken) {
-      // Handle regular user authentication
       setToken(storedToken);
       setIsAuthenticated(true);
       setIsGuest(false);
-      // Fetch user data...
     } else if (storedGuestId) {
-      // Restore guest session
       setGuestId(storedGuestId);
       setIsGuest(true);
       setIsAuthenticated(true);
     }
   }, []);
 
-  // Add this function to the AuthContext.js file
   const ensureGuestId = () => {
     if (isGuest) {
-      // If we're a guest but don't have an ID, generate one
       if (!guestId) {
         const newGuestId = `guest_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
         setGuestId(newGuestId);
         localStorage.setItem('guestId', newGuestId);
       } else {
-        // Make sure the guest ID is saved in localStorage
         localStorage.setItem('guestId', guestId);
       }
     }
   };
 
-  // Call this function in the useEffect where you check authentication status
   useEffect(() => {
     const checkAuth = async () => {
-      // Existing code...
-      
-      // If we're a guest, ensure we have a persistent ID
       if (isGuest) {
         ensureGuestId();
       }
@@ -235,14 +208,11 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, []);
 
-  // Google Login
   const loginWithGoogle = async () => {
     try {
-      // Construct the full URL to the Google OAuth endpoint
       const apiBaseUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001';
       const googleAuthUrl = `${apiBaseUrl}/api/auth/google`;
       
-      // Redirect to the Google OAuth endpoint
       window.location.href = googleAuthUrl;
       
       return { success: true };
@@ -255,28 +225,22 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Add this to your AuthProvider component
   useEffect(() => {
-    // Check for token in URL (for OAuth redirects)
     const queryParams = new URLSearchParams(window.location.search);
     const tokenFromUrl = queryParams.get('token');
     
-    // Clear the URL parameters regardless of whether there's a token
     window.history.replaceState({}, document.title, window.location.pathname);
     
     if (tokenFromUrl) {
-      // Save the token and update state
       localStorage.setItem('token', tokenFromUrl);
       setToken(tokenFromUrl);
       setIsAuthenticated(true);
       setIsGuest(false);
       
-      // Redirect to home page
       navigate('/');
     }
   }, [navigate]);
 
-  // Add this function to the AuthContext
   const updateUsername = async (newUsername) => {
     try {
       const response = await axios.put(
@@ -285,7 +249,6 @@ export const AuthProvider = ({ children }) => {
         { headers: { 'x-auth-token': token } }
       );
       
-      // Update the user in state immediately
       setUser(prev => ({...prev, username: newUsername}));
       
       return { success: true, message: response.data.message };
@@ -297,17 +260,13 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Add this effect to initialize the socket
   useEffect(() => {
-    // Import socket.io-client dynamically to avoid issues
     import('socket.io-client').then(({ io }) => {
       const newSocket = io(process.env.REACT_APP_SOCKET_URL || '');
       
-      // Set up socket event handlers
       newSocket.on('connect', () => {
         setSocket(newSocket);
         
-        // If we have a token, authenticate the socket
         const token = localStorage.getItem('token');
         if (token) {
           newSocket.emit('authenticate', { token });
@@ -315,14 +274,11 @@ export const AuthProvider = ({ children }) => {
       });
       
       newSocket.on('forced_disconnect', (data) => {
-        // Show a confirmation dialog
         const confirmed = window.confirm(data.message + '\nClick OK to continue in this tab.');
         
         if (confirmed) {
-          // Tell the server to keep this session active
           newSocket.emit('confirm_session', { confirmed: true });
         } else {
-          // User chose to use the other tab, log out from this one
           logout();
         }
       });

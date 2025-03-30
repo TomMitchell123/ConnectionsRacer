@@ -14,7 +14,7 @@ import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
 import VerifyEmail from './components/VerifyEmail';
 import './App.css';
-// Get the base URL from the homepage in package.json
+
 const basename = process.env.PUBLIC_URL || '';
 
 function App() {
