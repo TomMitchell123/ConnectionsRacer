@@ -46,6 +46,30 @@ const sampleGroups = [
 const fs = require('fs');
 const path = require('path');
 
+// Keep track of recently used puzzles (adjust size as needed)
+const RECENTLY_USED_SIZE = 20;
+let recentlyUsedPuzzles = [];
+
+// Try to load recently used puzzles from a file
+try {
+  const recentlyUsedPath = path.join(__dirname, 'recentlyUsed.json');
+  if (fs.existsSync(recentlyUsedPath)) {
+    recentlyUsedPuzzles = JSON.parse(fs.readFileSync(recentlyUsedPath, 'utf8'));
+  }
+} catch (error) {
+  console.error('Error loading recently used puzzles:', error);
+}
+
+// Function to save recently used puzzles
+const saveRecentlyUsed = () => {
+  try {
+    const recentlyUsedPath = path.join(__dirname, 'recentlyUsed.json');
+    fs.writeFileSync(recentlyUsedPath, JSON.stringify(recentlyUsedPuzzles), 'utf8');
+  } catch (error) {
+    console.error('Error saving recently used puzzles:', error);
+  }
+};
+
 // Function to load connections data from JSON file
 const loadConnectionsData = () => {
   try {
@@ -90,20 +114,48 @@ const arraysHaveSameElements = (arr1, arr2) => {
   return sortedArr1.every((val, idx) => val === sortedArr2[idx]);
 };
 
-// Function to generate a random connections game
+// Improved generateConnectionsGame function
 const generateConnectionsGame = () => {
   // Load connections data
   const connectionsData = loadConnectionsData();
   
   if (!connectionsData || connectionsData.length === 0) {
     console.error('No connections data available, using fallback');
-    // Use your existing fallback logic here
     return generateFallbackGame();
   }
   
-  // Select a random puzzle from the collection
-  const randomIndex = Math.floor(Math.random() * connectionsData.length);
-  const selectedPuzzle = connectionsData[randomIndex];
+  // Filter out recently used puzzles if we have enough options
+  let availablePuzzles = connectionsData;
+  if (recentlyUsedPuzzles.length > 0 && connectionsData.length > RECENTLY_USED_SIZE * 1.5) {
+    availablePuzzles = connectionsData.filter(puzzle => 
+      !recentlyUsedPuzzles.includes(puzzle.id)
+    );
+    
+    // If we've filtered too aggressively and have few options, use all puzzles
+    if (availablePuzzles.length < 5) {
+      console.log('Too few puzzles after filtering, using all puzzles');
+      availablePuzzles = connectionsData;
+    }
+  }
+  
+  // Select a random puzzle from the available options using a more robust method
+  const randomIndex = Math.floor(Math.random() * availablePuzzles.length);
+  const selectedPuzzle = availablePuzzles[randomIndex];
+  
+  // Add to recently used and maintain max size
+  if (!recentlyUsedPuzzles.includes(selectedPuzzle.id)) {
+    recentlyUsedPuzzles.unshift(selectedPuzzle.id);
+    if (recentlyUsedPuzzles.length > RECENTLY_USED_SIZE) {
+      recentlyUsedPuzzles = recentlyUsedPuzzles.slice(0, RECENTLY_USED_SIZE);
+    }
+    
+    // Save the updated recently used list
+    saveRecentlyUsed();
+  }
+  
+  // Log which puzzle was selected
+  console.log(`Generated puzzle ID: ${selectedPuzzle.id} from date: ${selectedPuzzle.date}`);
+  console.log(`Recently used puzzles count: ${recentlyUsedPuzzles.length}`);
   
   // Extract categories and word groups
   const categories = selectedPuzzle.answers.map(group => group.group);
@@ -111,9 +163,9 @@ const generateConnectionsGame = () => {
   // Create groups array with all words
   const groups = selectedPuzzle.answers.map(group => group.members);
   
-  // Flatten all words and shuffle them
+  // Flatten all words and shuffle them using Fisher-Yates algorithm for better randomness
   const allWords = groups.flat();
-  const shuffledWords = [...allWords].sort(() => 0.5 - Math.random());
+  const shuffledWords = fisherYatesShuffle([...allWords]);
   
   // Create connections array (indices of words in each category)
   const connections = [];
@@ -124,16 +176,22 @@ const generateConnectionsGame = () => {
     connections.push(groupIndices);
   }
   
-  // Log the generated puzzle for debugging
-  console.log('Generated puzzle from day:', selectedPuzzle.date);
-  console.log('Puzzle ID:', selectedPuzzle.id);
-  
   return {
     categories,
     connections,
     words: shuffledWords
   };
 };
+
+// Fisher-Yates shuffle algorithm - more reliable than sort with random comparator
+function fisherYatesShuffle(array) {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
 // Fallback function in case the JSON data can't be loaded
 const generateFallbackGame = () => {

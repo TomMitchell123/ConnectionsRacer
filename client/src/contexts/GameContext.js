@@ -235,6 +235,12 @@ export const GameProvider = ({ children }) => {
         return Promise.resolve(false);
       }
 
+      // Check if user is already in a game
+      if (currentGame && currentGame.roomId !== roomId) {
+        alert('You are already in a game. Please leave your current game before joining another one.');
+        return Promise.resolve(false);
+      }
+
       setIsProcessingGameAction(true);
       
       return new Promise((resolve) => {

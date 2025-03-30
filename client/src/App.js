@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { GameProvider } from './contexts/GameContext';
 import PrivateRoute from './components/PrivateRoute';
@@ -14,16 +14,37 @@ import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
 import VerifyEmail from './components/VerifyEmail';
 import './App.css';
+import { initGA } from './analytics';
 
 const basename = process.env.PUBLIC_URL || '';
 
+// Track page views
+function PageTracker() {
+  const location = useLocation();
+  
+  useEffect(() => {
+    const page = location.pathname + location.search;
+    window.gtag('config', 'G-SCT2GW62MD', {
+      page_path: page,
+    });
+  }, [location]);
+  
+  return null;
+}
+
 function App() {
+  useEffect(() => {
+    // Initialize Google Analytics
+    initGA();
+  }, []);
+
   return (
     <Router basename={basename}>
       <AuthProvider>
         <GameProvider>
           <div className="app">
             <Navbar />
+            <PageTracker />
             <main className="main-content">
               <Routes>
                 <Route path="/" element={<HomePage />} />

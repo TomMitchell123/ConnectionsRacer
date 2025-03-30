@@ -330,6 +330,15 @@ module.exports = (io) => {
         
         console.log(`Player ${socket.userId} joining room ${roomId}`);
         
+        // Check if user is already in a different game
+        if (!socket.isGuest && usersInGames.has(socket.userId)) {
+          const currentGame = usersInGames.get(socket.userId);
+          if (currentGame.roomId !== roomId) {
+            socket.emit('game_error', { message: 'You are already in a game. Please leave your current game before joining another one.' });
+            return;
+          }
+        }
+        
         // Get the game from the database
         const game = await Game.findOne({ roomId });
         
