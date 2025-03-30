@@ -8,7 +8,7 @@ const activeGames = new Map();
 const userSockets = new Map();
 const usersInGames = new Map();
 const connectedUsers = new Map();
-const connectedGuests = new Map();
+const guestUsers = new Map();
 
 // Helper function to generate a unique room ID
 const generateRoomId = () => {
@@ -1307,16 +1307,9 @@ module.exports = (io) => {
       
       // If this was a registered user, remove from userSockets
       if (!socket.isGuest && socket.userId) {
-        // Only remove from connectedUsers if this is the current socket for this user
-        if (connectedUsers.get(socket.userId) === socket.id) {
-          // Add a delay before removing the user to allow for page refreshes
-          setTimeout(() => {
-            // Check again after timeout to make sure user hasn't reconnected
-            if (connectedUsers.get(socket.userId) === socket.id) {
-              console.log(`Removing user ${socket.userId} from connectedUsers after disconnect`);
-              connectedUsers.delete(socket.userId);
-            }
-          }, 5000); // 5 second grace period for refreshes
+        // Only remove from userSockets if this is the current socket for this user
+        if (userSockets.get(socket.userId) === socket.id) {
+          userSockets.delete(socket.userId);
         }
         
         // NEW: Check if user was in a game and handle it properly

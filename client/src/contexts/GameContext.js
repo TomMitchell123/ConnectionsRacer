@@ -40,11 +40,12 @@ export const GameProvider = ({ children }) => {
         newSocket.emit('authenticate', { token });
       } else if (isGuest && guestId) {
         newSocket.emit('authenticate', { isGuest: true, guestId });
+      } else {
+        console.log('No authentication credentials available');
       }
     });
 
     newSocket.on('reconnect', () => {
-      
       if (token) {
         newSocket.emit('authenticate', { token });
       } else if (isGuest && guestId) {
@@ -78,8 +79,8 @@ export const GameProvider = ({ children }) => {
     });
 
     newSocket.on('auth_error', (error) => {
-      console.error('Authentication error:');
-      alert(error.message);
+      console.error('Authentication error:', error);
+      alert(`Authentication error: ${error.message}`);
     });
 
     newSocket.on('room_created', (data) => {

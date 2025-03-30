@@ -72,6 +72,11 @@ const HomePage = () => {
           <h2>Race to solve word connections puzzles!</h2>
         </div>
 
+        <div className="maintenance-banner warning">
+          <span className="maintenance-banner-icon">⚠️</span>
+          <span>This site is currently undergoing maintenance. Some features may be temporarily unavailable.</span>
+        </div>
+
         <div className="auth-prompt">
           <h3>Please log in or play as a guest</h3>
           <div className="auth-buttons">
@@ -113,6 +118,11 @@ const HomePage = () => {
       <div className="home-header">
         <h1>Connections Racer</h1>
         <h2>Race to solve word connections puzzles!</h2>
+      </div>
+
+      <div className="maintenance-banner warning">
+        <span className="maintenance-banner-icon">⚠️</span>
+        <span>This site is currently undergoing maintenance. Some features may be temporarily unavailable.</span>
       </div>
 
       {checkActiveGame() && (
