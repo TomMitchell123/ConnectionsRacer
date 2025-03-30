@@ -482,10 +482,14 @@ module.exports = (io) => {
       try {
         if (!socket.userId || !roomId) {
           console.log('Invalid leave_room request: missing userId or roomId');
+          socket.emit('leave_room_confirmed', { roomId, success: false });
           return;
         }
         
         console.log(`Player ${socket.userId} leaving room ${roomId}`);
+        
+        // Set a flag to prevent race conditions
+        socket.isLeavingRoom = true;
         
         // Find the game with the latest data
         const game = await Game.findOne({ roomId });
@@ -502,7 +506,8 @@ module.exports = (io) => {
           }
           
           // Send confirmation to client
-          socket.emit('leave_room_confirmed', { roomId });
+          socket.emit('leave_room_confirmed', { roomId, success: true });
+          socket.isLeavingRoom = false;
           return;
         }
         
@@ -592,15 +597,17 @@ module.exports = (io) => {
         }
         
         // Send confirmation to client
-        socket.emit('leave_room_confirmed', { roomId });
+        socket.emit('leave_room_confirmed', { roomId, success: true });
         
         console.log(`Player ${socket.userId} successfully left room ${roomId}`);
+        socket.isLeavingRoom = false;
       } catch (error) {
         console.error('Error leaving room:', error);
         socket.emit('game_error', { message: 'Failed to leave room' });
         
         // Still send confirmation to prevent client from getting stuck
-        socket.emit('leave_room_confirmed', { roomId });
+        socket.emit('leave_room_confirmed', { roomId, success: false });
+        socket.isLeavingRoom = false;
       }
     });
     
@@ -1868,4 +1875,68 @@ module.exports = (io) => {
     
     return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
   }
+
+  // Add this function to cleanup inactive games
+  const cleanupInactiveGames = async () => {
+    try {
+      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000); // 2 hours ago
+      
+      console.log(`Cleaning up inactive games older than ${twoHoursAgo.toISOString()}`);
+      
+      // Find games that haven't been updated in 2+ hours
+      const inactiveGames = await Game.find({
+        $or: [
+          // Games created more than 2 hours ago
+          { createdAt: { $lt: twoHoursAgo } },
+          // Games that started but never completed (abandoned during play)
+          { 
+            status: { $in: ['waiting', 'playing'] },
+            updatedAt: { $lt: twoHoursAgo }
+          }
+        ]
+      });
+      
+      console.log(`Found ${inactiveGames.length} inactive games to clean up`);
+      
+      // Delete each inactive game
+      for (const game of inactiveGames) {
+        console.log(`Cleaning up inactive game: ${game.roomId} (Status: ${game.status}, Created: ${game.createdAt})`);
+        
+        // Remove from activeGames map if it exists there
+        if (activeGames.has(game.roomId)) {
+          activeGames.delete(game.roomId);
+        }
+        
+        // Remove any players from usersInGames map
+        for (const player of game.players) {
+          if (player.userId) {
+            usersInGames.delete(player.userId.toString());
+          }
+        }
+        
+        // Delete the game from the database
+        await Game.deleteOne({ _id: game._id });
+      }
+      
+      // If any games were cleaned up, broadcast updated public games
+      if (inactiveGames.length > 0) {
+        broadcastPublicGames();
+      }
+      
+      console.log(`Cleanup complete. Removed ${inactiveGames.length} inactive games.`);
+    } catch (error) {
+      console.error('Error cleaning up inactive games:', error);
+    }
+  };
+
+  // Set up periodic cleanup of inactive games (every 30 minutes)
+  const cleanupInterval = setInterval(cleanupInactiveGames, 30 * 60 * 1000);
+  
+  // Run an initial cleanup when the server starts
+  cleanupInactiveGames();
+  
+  // Clean up the interval if the module is reloaded
+  process.on('SIGTERM', () => {
+    clearInterval(cleanupInterval);
+  });
 }; 
