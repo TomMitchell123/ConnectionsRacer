@@ -139,6 +139,21 @@ export const GameProvider = ({ children }) => {
       }
     });
 
+    newSocket.on('duplicate_session', (data) => {
+      console.log('Duplicate session detected:', data.message);
+      
+      const notification = document.createElement('div');
+      notification.className = 'duplicate-session-notification';
+      notification.textContent = data.message;
+      document.body.appendChild(notification);
+      
+      setTimeout(() => {
+        if (notification.parentNode) {
+          notification.parentNode.removeChild(notification);
+        }
+      }, 5000);
+    });
+
     setSocket(newSocket);
 
     return () => {

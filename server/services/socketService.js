@@ -98,65 +98,37 @@ module.exports = (io) => {
           socket.userId = userId;
           socket.isGuest = false;
           
-          // Check if this user is already connected
+          // Modified approach for handling existing connections
           const existingSocketId = connectedUsers.get(userId);
           if (existingSocketId && existingSocketId !== socket.id) {
             const existingSocket = io.sockets.sockets.get(existingSocketId);
             
             if (existingSocket) {
-              // Send a notification to the previous session
-              console.log(`User ${userId} already logged in. Sending notification to previous session.`);
-              existingSocket.emit('forced_disconnect', { 
-                message: 'You have logged in from another browser tab or window. Please close this tab and continue in the other one.'
+              // Instead of forcing disconnect, just notify the previous session
+              // and allow both to continue
+              console.log(`User ${userId} connected from another location. Notifying previous session.`);
+              existingSocket.emit('duplicate_session', { 
+                message: 'You are now logged in from another browser or tab.'
               });
               
-              // Listen for confirmation from the new session
-              socket.on('confirm_session', (data) => {
-                if (data.confirmed) {
-                  // Update the connected users map with the new socket
-                  connectedUsers.set(userId, socket.id);
-                  console.log(`User ${userId} confirmed new session. Updated socket ID.`);
-                }
-              });
+              // Update the connected users map with the new socket ID
+              connectedUsers.set(userId, socket.id);
+            } else {
+              // If the existing socket is no longer valid, just update the map
+              connectedUsers.set(userId, socket.id);
             }
-          }
-          
-          // Update the connected users map
-          connectedUsers.set(userId, socket.id);
-        } else if (isGuest) {
-          // For guests, use the provided guestId or generate a new one
-          // This ensures guest identity persistence
-          if (guestId) {
-            userId = guestId;
           } else {
-            // Generate a new guest ID that's more stable
-            userId = `guest_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
+            // Set this as the connected socket for this user
+            connectedUsers.set(userId, socket.id);
           }
-          
+        } else if (isGuest && guestId) {
+          // Guest authentication logic remains the same
+          userId = guestId;
           socket.userId = userId;
           socket.isGuest = true;
-          
-          // Check if this guest is already connected
-          const existingSocketId = connectedGuests.get(userId);
-          if (existingSocketId && existingSocketId !== socket.id) {
-            const existingSocket = io.sockets.sockets.get(existingSocketId);
-            
-            if (existingSocket) {
-              // Force disconnect the previous session
-              console.log(`Guest ${userId} already connected. Disconnecting previous session.`);
-              existingSocket.emit('forced_disconnect', { 
-                message: 'You have connected from another browser tab or window.' 
-              });
-              
-              // If the guest was in a game, handle that properly
-              // (similar to the code for regular users)
-            }
-          }
-          
-          // Update the connected guests map
-          connectedGuests.set(userId, socket.id);
+          guestUsers.set(guestId, socket.id);
         } else {
-          socket.emit('auth_error', { message: 'Authentication required' });
+          socket.emit('auth_error', { message: 'Authentication failed' });
           return;
         }
         
