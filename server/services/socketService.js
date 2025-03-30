@@ -933,6 +933,27 @@ module.exports = (io) => {
               const isCurrentPlayer = (socket.isGuest && player.guestId === socket.userId) || 
                                      (!socket.isGuest && player.userId && player.userId.toString() === socket.userId);
               
+              // Ensure submissions have consistent time format for both guest and registered users
+              const formattedSubmissions = player.submissions ? player.submissions.map(sub => {
+                // Calculate elapsed time since game start if not already present
+                let elapsedSeconds = sub.elapsedSeconds || null;
+                if (!elapsedSeconds && game.startedAt && sub.time) {
+                  const gameStartTime = new Date(game.startedAt);
+                  const submissionTime = new Date(sub.time);
+                  elapsedSeconds = (submissionTime - gameStartTime) / 1000;
+                }
+                
+                return {
+                  words: sub.words,
+                  time: sub.time,
+                  elapsedSeconds: elapsedSeconds,
+                  formattedTime: elapsedSeconds ? formatTime(elapsedSeconds) : "--:--",
+                  result: sub.result,
+                  categoryName: sub.categoryName,
+                  oneAway: sub.oneAway || false
+                };
+              }) : [];
+              
               return {
                 userId: player.userId ? (typeof player.userId === 'object' ? player.userId._id : player.userId) : null,
                 guestId: player.guestId,
@@ -941,8 +962,7 @@ module.exports = (io) => {
                 isHost: player.isHost,
                 lives: typeof player.lives === 'number' ? player.lives : 4,
                 completedCategories: completedCats,
-                // Include submissions if this is the current player
-                submissions: isCurrentPlayer ? (player.submissions || []) : []
+                submissions: isCurrentPlayer ? formattedSubmissions : []
               };
             }),
             foundGroups
@@ -956,7 +976,7 @@ module.exports = (io) => {
     });
     
     // Handle connection submission
-    socket.on('submit_connection', async ({ roomId, words }) => {
+    socket.on('submit_connection', async ({ roomId, words, submissionTime }) => {
       try {
         if (!socket.userId) {
           socket.emit('game_error', { message: 'Authentication required' });
@@ -996,6 +1016,7 @@ module.exports = (io) => {
         const submission = {
           words: words,
           time: new Date(),
+          elapsedSeconds: submissionTime, // Store the client-provided elapsed time
           result: 'incorrect'
         };
         
@@ -1156,6 +1177,10 @@ module.exports = (io) => {
             player.submissions[lastSubmissionIndex].result = 'correct';
             player.submissions[lastSubmissionIndex].categoryName = categoryName;
             player.submissions[lastSubmissionIndex].oneAway = isValidConnection.oneAway || false;
+            // Ensure we preserve the elapsed seconds
+            if (submissionTime && !player.submissions[lastSubmissionIndex].elapsedSeconds) {
+              player.submissions[lastSubmissionIndex].elapsedSeconds = submissionTime;
+            }
             console.log(`[DEBUG] SUBMISSION: Updated last submission as correct for category: ${categoryName}`);
             await game.save();
           }

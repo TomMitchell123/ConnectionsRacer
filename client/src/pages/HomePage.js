@@ -72,10 +72,10 @@ const HomePage = () => {
           <h2>Race to solve word connections puzzles!</h2>
         </div>
 
-        <div className="maintenance-banner warning">
+        {/* <div className="maintenance-banner warning">
           <span className="maintenance-banner-icon">⚠️</span>
           <span>This site is currently undergoing maintenance. Some features may be temporarily unavailable.</span>
-        </div>
+        </div> */}
 
         <div className="auth-prompt">
           <h3>Please log in or play as a guest</h3>
@@ -120,10 +120,10 @@ const HomePage = () => {
         <h2>Race to solve word connections puzzles!</h2>
       </div>
 
-      <div className="maintenance-banner warning">
+      {/* <div className="maintenance-banner warning">
         <span className="maintenance-banner-icon">⚠️</span>
         <span>This site is currently undergoing maintenance. Some features may be temporarily unavailable.</span>
-      </div>
+      </div> */}
 
       {checkActiveGame() && (
         <div className="active-game-banner">

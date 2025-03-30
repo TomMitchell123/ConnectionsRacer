@@ -46,7 +46,12 @@ const PlayerSchema = new mongoose.Schema({
     },
     categoryName: String,
     oneAway: Boolean
-  }]
+  }],
+  categoryTimes: {
+    type: Map,
+    of: Date,
+    default: {}
+  }
 });
 
 const GroupSchema = new mongoose.Schema({
@@ -155,7 +160,12 @@ const GameSchema = new mongoose.Schema({
       },
       categoryName: String,
       oneAway: Boolean
-    }]
+    }],
+    categoryTimes: {
+      type: Map,
+      of: Date,
+      default: {}
+    }
   }],
   connectionGroups: [GroupSchema],
   puzzle: {

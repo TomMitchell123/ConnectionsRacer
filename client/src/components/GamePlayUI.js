@@ -238,12 +238,12 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
       
     
       if (data.playerId === currentPlayerId) {
-        
         setSubmissionHistory(prev => {
           if (prev.length === 0) return prev;
           
           const updated = [...prev];
           const lastIndex = updated.length - 1;
+          
           updated[lastIndex] = {
             ...updated[lastIndex],
             result: 'correct',
@@ -251,7 +251,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
             categoryIndex: data.categoryIndex
           };
           
-        
           localStorage.setItem(`submissions-${roomId}`, JSON.stringify(updated));
           
           return updated;
@@ -596,7 +595,6 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
         });
         
         if (currentPlayer && currentPlayer.submissions && currentPlayer.submissions.length > 0) {
-          
           const formattedSubmissions = currentPlayer.submissions.map(sub => ({
             words: sub.words,
             time: sub.elapsedSeconds || 0,
@@ -606,19 +604,20 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
             oneAway: sub.oneAway
           }));
           
-          setSubmissionHistory(formattedSubmissions);
-          
-          localStorage.setItem(`submissions-${roomId}`, JSON.stringify(formattedSubmissions));
-        } else {
-          const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
-          if (savedSubmissions) {
-            try {
-              const parsedSubmissions = JSON.parse(savedSubmissions);
-              if (Array.isArray(parsedSubmissions) && parsedSubmissions.length > 0) {
-                setSubmissionHistory(parsedSubmissions);
+          if (formattedSubmissions.some(sub => sub.time > 0)) {
+            setSubmissionHistory(formattedSubmissions);
+            localStorage.setItem(`submissions-${roomId}`, JSON.stringify(formattedSubmissions));
+          } else {
+            const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
+            if (savedSubmissions) {
+              try {
+                const parsedSubmissions = JSON.parse(savedSubmissions);
+                if (Array.isArray(parsedSubmissions) && parsedSubmissions.length > 0) {
+                  setSubmissionHistory(parsedSubmissions);
+                }
+              } catch (error) {
+                console.error('Error parsing saved submissions:', error);
               }
-            } catch (error) {
-              console.error('Error parsing saved submissions:');
             }
           }
         }
