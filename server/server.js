@@ -31,8 +31,10 @@ app.use('/api/users', userRoutes);
 const io = socketIo(server, {
   cors: {
     origin: process.env.CLIENT_URL || 'http://localhost:3000',
-    methods: ['GET', 'POST']
-  }
+    methods: ['GET', 'POST'],
+    credentials: true
+  },
+  path: '/socket.io/'
 });
 
 // Initialize socket service
