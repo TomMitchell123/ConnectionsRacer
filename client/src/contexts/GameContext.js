@@ -2,6 +2,7 @@ import React, { createContext, useState, useEffect, useContext, useRef } from 'r
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
+import { startPingService } from '../utils/pingService';
 
 const GameContext = createContext();
 
@@ -163,6 +164,27 @@ export const GameProvider = ({ children }) => {
     }
   }, [socket, connected]);
 
+  useEffect(() => {
+    if (socket && connected) {
+      // Set up a ping interval
+      const pingInterval = setInterval(() => {
+        socket.emit('client_ping', { timestamp: new Date().toISOString() });
+      }, 4 * 60 * 1000); // 4 minutes
+      
+      // Handle pong response
+      const handlePong = (data) => {
+        console.log('Received pong from server:', data.timestamp);
+      };
+      
+      socket.on('server_pong', handlePong);
+      
+      return () => {
+        clearInterval(pingInterval);
+        socket.off('server_pong', handlePong);
+      };
+    }
+  }, [socket, connected]);
+
   const checkActiveGame = () => {
     return currentGame !== null;
   };
@@ -318,6 +340,16 @@ export const GameProvider = ({ children }) => {
         sessionStorage.removeItem('currentGame');
       }
     }
+  }, []);
+
+  // Start the ping service when the component mounts
+  useEffect(() => {
+    const stopPingService = startPingService();
+    
+    // Clean up when the component unmounts
+    return () => {
+      stopPingService();
+    };
   }, []);
 
   const value = {

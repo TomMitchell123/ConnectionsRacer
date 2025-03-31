@@ -1687,6 +1687,14 @@ module.exports = (io) => {
         console.error('Error starting countdown:', error);
       }
     });
+
+    // Add this to your socket.io connection handler
+    socket.on('client_ping', (data) => {
+      socket.emit('server_pong', { 
+        timestamp: new Date().toISOString(),
+        received: data.timestamp 
+      });
+    });
   });
 
   // Add this function to generate a puzzle (placeholder for now)
