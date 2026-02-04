@@ -113,7 +113,7 @@ const ShareResults = ({
 
   const handleLinkCopy = async () => {
     try {
-      await navigator.clipboard.writeText('https://connectionracer.com/daily');
+      await navigator.clipboard.writeText('https://www.connectionracer.com/daily');
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2000);
     } catch (err) {
