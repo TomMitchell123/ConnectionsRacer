@@ -48,7 +48,7 @@ router.get('/leaderboard', async (req, res) => {
     })
     .select('username rating gamesPlayed wins')
     .sort({ rating: -1 }) // Sort by rating in descending order
-    .limit(100); // Limit to top 100 players
+    .limit(200); // Limit to top 200 players
     
     console.log(`Returning leaderboard with ${users.length} users`);
     res.json(users);
