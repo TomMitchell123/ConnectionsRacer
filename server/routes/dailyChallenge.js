@@ -8,15 +8,9 @@ router.get('/today', async (req, res) => {
   try {
     const challenge = await DailyChallenge.getTodaysChallenge();
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-    // Return puzzle and ghost info (but not full replay data yet)
     res.json({
       date: challenge.date,
       puzzle: challenge.puzzle,
-      ghostCount: challenge.ghostReplays.length,
-      ghosts: challenge.ghostReplays.map(g => ({
-        username: g.username,
-        isBot: g.isBot
-      })),
       stats: {
         totalAttempts: challenge.totalAttempts,
         totalSolves: challenge.totalSolves,
@@ -32,25 +26,14 @@ router.get('/today', async (req, res) => {
   }
 });
 
-// Get ghost replays for racing
+// Ghost replays removed; route kept for backwards compatibility (returns empty)
 router.get('/today/ghosts', async (req, res) => {
   try {
     const challenge = await DailyChallenge.getTodaysChallenge();
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.json({
-      date: challenge.date,
-      ghosts: challenge.ghostReplays.map(g => ({
-        username: g.username,
-        isBot: g.isBot,
-        submissions: g.submissions,
-        completedCategories: g.completedCategories,
-        finalLives: g.finalLives,
-        solved: g.solved,
-        completionTime: g.completionTime
-      }))
-    });
+    res.json({ date: challenge.date, ghosts: [] });
   } catch (error) {
-    console.error('Error getting ghost replays:', error);
+    console.error('Error getting ghosts:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

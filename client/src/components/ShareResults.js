@@ -16,7 +16,8 @@ const ShareResults = ({
   submissions,
   rank,
   totalPlayers,
-  date 
+  date,
+  puzzle
 }) => {
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -29,14 +30,42 @@ const ShareResults = ({
   };
 
   const generateShareText = () => {
-    // Use category-specific colors for correct, red for incorrect
-    const squares = submissions?.map(s => {
-      if (s.result === 'correct') {
-        // Use the category color based on difficulty index
-        return CATEGORY_EMOJIS[s.categoryIndex] || '🟩';
+    const buildWordToCategoryIndex = () => {
+      if (!puzzle?.words?.length || !puzzle?.connections?.length) return null;
+      const map = new Map();
+      for (let i = 0; i < puzzle.connections.length; i++) {
+        for (const wordIdx of puzzle.connections[i]) {
+          const w = puzzle.words[wordIdx];
+          if (typeof w === 'string') map.set(w, i);
+        }
       }
-      return '🟥'; // Red for incorrect (regardless of one-away)
-    }).join('') || '';
+      return map;
+    };
+
+    const wordToCategoryIndex = buildWordToCategoryIndex();
+
+    // Connections-style grid: each submission is a row of 4 squares.
+    // Each square color reflects the *true category* of that word (so near-misses show mixed colors).
+    const squaresGrid = (() => {
+      if (!submissions?.length) return '';
+
+      // Fallback to old behavior if we can't map words -> categories
+      if (!wordToCategoryIndex) {
+        return submissions
+          .map((s) => (s.result === 'correct' ? (CATEGORY_EMOJIS[s.categoryIndex] || '🟩') : '🟥'))
+          .join('');
+      }
+
+      return submissions
+        .map((s) => {
+          const row = (s.words || []).slice(0, 4).map((w) => {
+            const idx = wordToCategoryIndex.get(w);
+            return CATEGORY_EMOJIS[idx] || '⬛';
+          });
+          return row.join('');
+        })
+        .join('\n');
+    })();
     
     const dateStr = date ? new Date(date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
     
@@ -45,8 +74,8 @@ const ShareResults = ({
     if (solved && time) {
       text += ` in ${formatTime(time)}`;
     }
-    if (squares) {
-      text += `\n${squares}`;
+    if (squaresGrid) {
+      text += `\n${squaresGrid}`;
     }
     
     text += `\n\nPlay at connectionracer.com`;

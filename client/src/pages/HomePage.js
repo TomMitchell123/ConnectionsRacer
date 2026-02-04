@@ -83,7 +83,7 @@ const HomePage = () => {
             <div className="daily-banner-icon">◆</div>
             <div className="daily-banner-text">
               <h3>Daily Challenge</h3>
-              <p>Race against ghost replays and see how you rank globally</p>
+              <p>Race against others and see how you rank globally</p>
             </div>
             <div className="daily-banner-arrow">→</div>
           </div>
@@ -155,7 +155,7 @@ const HomePage = () => {
           <div className="daily-banner-icon">◆</div>
           <div className="daily-banner-text">
             <h3>Daily Challenge</h3>
-            <p>Race against ghost replays and compete on today's leaderboard</p>
+            <p>Race against others and compete on today's leaderboard</p>
           </div>
           <div className="daily-banner-arrow">→</div>
         </div>

@@ -717,6 +717,7 @@ const DailyChallengePage = () => {
               rank={rank}
               totalPlayers={totalPlayers}
               date={challenge?.date}
+              puzzle={originalPuzzleRef.current || challenge?.puzzle}
             />
 
             {/* Leaderboard */}
