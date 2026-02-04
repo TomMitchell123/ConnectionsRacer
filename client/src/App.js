@@ -9,6 +9,7 @@ import RegisterPage from './pages/RegisterPage';
 import GameRoomPage from './pages/GameRoomPage';
 import ProfilePage from './pages/ProfilePage';
 import LeaderboardPage from './pages/LeaderboardPage';
+import DailyChallengePage from './pages/DailyChallengePage';
 import Navbar from './components/Navbar';
 import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
@@ -48,6 +49,7 @@ function App() {
             <main className="main-content">
               <Routes>
                 <Route path="/" element={<HomePage />} />
+                <Route path="/daily" element={<DailyChallengePage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/game/:roomId" element={<GameRoomPage />} />

@@ -1,5 +1,11 @@
 @import './styles/theme.css';
 
+html {
+  font-size: 13px;
+  /* Prevent Safari from zooming on input focus */
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
@@ -11,7 +17,18 @@ body {
   color: var(--text-primary);
 }
 
+/* Prevent Safari auto-zoom on input focus - inputs must be 16px+ */
+input, select, textarea {
+  font-size: 16px !important;
+}
+
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
+}
+
+@media (max-width: 480px) {
+  html {
+    font-size: 12px;
+  }
 }

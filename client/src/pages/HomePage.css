@@ -624,6 +624,76 @@
   color: var(--text-primary);
 }
 
+/* Daily Challenge Banner */
+.daily-challenge-banner {
+  display: block;
+  text-decoration: none;
+  background: linear-gradient(135deg, #3498db 0%, #9b59b6 100%);
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin: 20px 0 30px;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+}
+
+.daily-challenge-banner:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+}
+
+.daily-banner-content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.daily-banner-icon {
+  font-size: 2rem;
+  color: #f1c40f;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.daily-banner-text {
+  flex: 1;
+}
+
+.daily-banner-text h3 {
+  margin: 0 0 4px;
+  font-size: 1.3rem;
+  color: white;
+  font-weight: 600;
+}
+
+.daily-banner-text p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.daily-banner-arrow {
+  font-size: 1.5rem;
+  color: white;
+  opacity: 0.8;
+}
+
+@media (max-width: 600px) {
+  .daily-challenge-banner {
+    padding: 16px;
+  }
+  
+  .daily-banner-icon {
+    font-size: 1.5rem;
+  }
+  
+  .daily-banner-text h3 {
+    font-size: 1.1rem;
+  }
+  
+  .daily-banner-text p {
+    font-size: 0.8rem;
+  }
+}
+
 .return-game-button {
   background-color: #4a90e2;
   color: white;

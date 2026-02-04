@@ -55,6 +55,10 @@ const Navbar = () => {
         
         <div className="navbar-menu">
           <Link to="/" className="navbar-item">Home</Link>
+          <Link to="/daily" className="navbar-item daily-link">
+            <span className="daily-icon">◆</span>
+            Daily
+          </Link>
           <Link to="/leaderboard" className="navbar-item">Leaderboard</Link>
           
           {checkIsAuthenticated() ? (

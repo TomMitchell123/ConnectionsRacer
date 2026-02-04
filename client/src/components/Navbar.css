@@ -42,6 +42,24 @@
   background-color: rgba(255, 255, 255, 0.1);
 }
 
+/* Daily Challenge Link */
+.navbar-item.daily-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, rgba(52, 152, 219, 0.2), rgba(155, 89, 182, 0.2));
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.navbar-item.daily-link:hover {
+  background: linear-gradient(135deg, rgba(52, 152, 219, 0.3), rgba(155, 89, 182, 0.3));
+}
+
+.daily-icon {
+  font-size: 0.8rem;
+  color: #f1c40f;
+}
+
 .navbar-button {
   background-color: transparent;
   border: none;
@@ -85,19 +103,73 @@
 
 @media (max-width: 768px) {
   .navbar-container {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
     height: auto;
-    padding: 15px 0;
+    padding: 10px 0;
+    gap: 8px;
+  }
+  
+  .navbar-brand {
+    font-size: 1.2rem;
   }
   
   .navbar-menu {
-    margin-top: 15px;
+    display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    gap: 5px;
   }
   
   .navbar-item, .navbar-button {
-    margin: 5px;
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+  
+  .navbar-item.daily-link {
+    gap: 4px;
+  }
+  
+  .daily-icon {
+    font-size: 0.7rem;
+  }
+  
+  .logout-button {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar {
+    padding: 0 10px;
+  }
+  
+  .navbar-container {
+    padding: 8px 0;
+    gap: 6px;
+  }
+  
+  .navbar-brand {
+    font-size: 1.1rem;
+  }
+  
+  .navbar-menu {
+    gap: 4px;
+  }
+  
+  .navbar-item, .navbar-button {
+    padding: 5px 8px;
+    font-size: 0.8rem;
+  }
+  
+  .theme-toggle-fixed {
+    width: 40px;
+    height: 40px;
+    font-size: 1.2rem;
+    bottom: 15px;
+    right: 15px;
   }
 }
 

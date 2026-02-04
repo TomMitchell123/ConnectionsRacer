@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useGame } from '../contexts/GameContext';
 import { useAuth } from '../contexts/AuthContext';
 import './HomePage.css';
@@ -77,8 +77,20 @@ const HomePage = () => {
           <span>This site is currently undergoing maintenance. Some features may be temporarily unavailable.</span>
         </div> */}
 
+        {/* Daily Challenge Banner - visible to all users */}
+        <Link to="/daily" className="daily-challenge-banner">
+          <div className="daily-banner-content">
+            <div className="daily-banner-icon">◆</div>
+            <div className="daily-banner-text">
+              <h3>Daily Challenge</h3>
+              <p>Race against ghost replays and see how you rank globally</p>
+            </div>
+            <div className="daily-banner-arrow">→</div>
+          </div>
+        </Link>
+
         <div className="auth-prompt">
-          <h3>Please log in or play as a guest</h3>
+          <h3>Log in to race against other players</h3>
           <div className="auth-buttons">
             <button onClick={handleLogin} className="btn-primary">
               Login
@@ -136,6 +148,18 @@ const HomePage = () => {
           </button>
         </div>
       )}
+
+      {/* Daily Challenge Banner */}
+      <Link to="/daily" className="daily-challenge-banner">
+        <div className="daily-banner-content">
+          <div className="daily-banner-icon">◆</div>
+          <div className="daily-banner-text">
+            <h3>Daily Challenge</h3>
+            <p>Race against ghost replays and compete on today's leaderboard</p>
+          </div>
+          <div className="daily-banner-arrow">→</div>
+        </div>
+      </Link>
 
       <div className="game-options-container">
         <div className="game-option-card">

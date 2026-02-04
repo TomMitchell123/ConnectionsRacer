@@ -15,6 +15,7 @@ const authRoutes = require('./routes/auth');
 const gameRoutes = require('./routes/game');
 const userRoutes = require('./routes/userRoutes');
 const pingRoutes = require('./routes/pingRoutes');
+const dailyChallengeRoutes = require('./routes/dailyChallenge');
 
 // Import socket service
 const socketService = require('./services/socketService');
@@ -72,6 +73,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/games', gameRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/ping', pingRoutes);
+app.use('/api/daily', dailyChallengeRoutes);
 
 // Initialize socket service
 socketService(io);

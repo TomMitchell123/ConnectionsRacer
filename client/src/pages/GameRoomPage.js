@@ -168,9 +168,8 @@ const GameRoomPage = () => {
 
     socket.emit('get_game_state', { roomId });
 
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 1500);
+    // Set loading to false once we have game state
+    setLoading(false);
     
     return () => {
       socket.off('player_joined', handlePlayerJoined);
@@ -183,7 +182,6 @@ const GameRoomPage = () => {
       socket.off('player_rejoined', handlePlayerRejoined);
       socket.off('reconnected_to_game', handleReconnectedToGame);
       socket.off('game_state', handleGameState);
-      clearTimeout(timer);
     };
   }, [connected, socket, roomId, currentGame, user, isGuest, guestId]);
 

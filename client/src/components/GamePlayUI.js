@@ -680,7 +680,9 @@ const GamePlayUI = ({ puzzle, roomId, players }) => {
             
             return (
               <div key={index} className={`player-stat-card ${isCurrentPlayer ? 'current-player' : ''}`}>
-                <div className="player-name">{player.username}</div>
+                <div className="player-name">
+                  {player.username}{isCurrentPlayer ? ' (You)' : ''}
+                </div>
                 <div className="player-lives">
                   Lives: {playerLives[playerId] || 0}
                 </div>

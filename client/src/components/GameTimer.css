@@ -4,19 +4,30 @@
   display: inline-flex;
   align-items: center;
   background-color: var(--bg-secondary);
-  padding: 5px 10px;
+  padding: 4px 8px;
   border-radius: 4px;
   font-family: monospace;
-  font-size: 1.2rem;
-  margin: 10px 0;
+  font-size: 1rem;
+  margin: 6px 0;
   color: var(--text-primary);
 }
 
 .timer-label {
-  margin-right: 8px;
+  margin-right: 5px;
   font-weight: bold;
 }
 
 .timer-value {
-  min-width: 80px;
+  min-width: 65px;
+}
+
+@media (max-width: 480px) {
+  .game-timer {
+    font-size: 0.9rem;
+    padding: 3px 6px;
+  }
+  
+  .timer-value {
+    min-width: 55px;
+  }
 } 

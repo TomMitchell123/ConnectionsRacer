@@ -10,6 +10,26 @@ const usersInGames = new Map();
 const connectedUsers = new Map();
 const guestUsers = new Map();
 
+// Lock mechanism to prevent race conditions on room operations
+const roomLocks = new Map();
+
+const acquireRoomLock = async (roomId, timeout = 5000) => {
+  const startTime = Date.now();
+  while (roomLocks.get(roomId)) {
+    if (Date.now() - startTime > timeout) {
+      console.warn(`Lock timeout for room ${roomId}`);
+      return false;
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  roomLocks.set(roomId, true);
+  return true;
+};
+
+const releaseRoomLock = (roomId) => {
+  roomLocks.delete(roomId);
+};
+
 // Helper function to generate a unique room ID
 const generateRoomId = () => {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -322,9 +342,17 @@ module.exports = (io) => {
     
     // Join an existing game room
     socket.on('join_room', async ({ roomId }) => {
+      // Acquire lock to prevent race conditions
+      const lockAcquired = await acquireRoomLock(roomId);
+      if (!lockAcquired) {
+        socket.emit('game_error', { message: 'Server busy, please try again' });
+        return;
+      }
+      
       try {
         if (!socket.userId) {
           socket.emit('game_error', { message: 'Authentication required' });
+          releaseRoomLock(roomId);
           return;
         }
         
@@ -335,27 +363,31 @@ module.exports = (io) => {
           const currentGame = usersInGames.get(socket.userId);
           if (currentGame.roomId !== roomId) {
             socket.emit('game_error', { message: 'You are already in a game. Please leave your current game before joining another one.' });
+            releaseRoomLock(roomId);
             return;
           }
         }
         
-        // Get the game from the database
+        // Get the game from the database with fresh data
         const game = await Game.findOne({ roomId });
         
         if (!game) {
           socket.emit('game_error', { message: 'Game not found' });
+          releaseRoomLock(roomId);
           return;
         }
         
         // Check if the game is in countdown or has already started
-        if (game.status === 'countdown' || game.status === 'in_progress') {
+        if (game.status === 'countdown' || game.status === 'in_progress' || game.status === 'playing') {
           socket.emit('game_error', { message: 'Game has already started' });
+          releaseRoomLock(roomId);
           return;
         }
         
         // Check if the game is full
         if (game.players.length >= game.maxPlayers) {
           socket.emit('game_error', { message: 'Game is full' });
+          releaseRoomLock(roomId);
           return;
         }
         
@@ -402,6 +434,7 @@ module.exports = (io) => {
             playerId: socket.userId
           });
           
+          releaseRoomLock(roomId);
           return;
         }
         
@@ -423,17 +456,36 @@ module.exports = (io) => {
           ? `Guest_${socket.userId.substring(0, 6)}`
           : username;
         
-        // Add player to the game
-        game.players.push({
-          userId: socket.isGuest ? null : socket.userId,
-          guestId: socket.isGuest ? socket.userId : null,
-          username: guestUsername,
-          rating: socket.isGuest ? null : rating,
-          status: 'not-ready',
-          isHost: false
-        });
+        // Use findOneAndUpdate with $push for atomic operation
+        const updatedGame = await Game.findOneAndUpdate(
+          { 
+            roomId, 
+            status: 'waiting',
+            $expr: { $lt: [{ $size: '$players' }, '$maxPlayers'] }
+          },
+          {
+            $push: {
+              players: {
+                userId: socket.isGuest ? null : socket.userId,
+                guestId: socket.isGuest ? socket.userId : null,
+                username: guestUsername,
+                rating: socket.isGuest ? null : rating,
+                status: 'not-ready',
+                isHost: false,
+                lives: 4,
+                completedCategories: [],
+                submissions: []
+              }
+            }
+          },
+          { new: true }
+        );
         
-        await game.save();
+        if (!updatedGame) {
+          socket.emit('game_error', { message: 'Could not join game - it may be full or started' });
+          releaseRoomLock(roomId);
+          return;
+        }
         
         // Join the socket to the room
         socket.join(roomId);
@@ -442,23 +494,23 @@ module.exports = (io) => {
         // Add to active games
         const activeGame = activeGames.get(roomId);
         if (activeGame) {
-          activeGame.game = game;
+          activeGame.game = updatedGame;
           if (!activeGame.sockets.includes(socket.id)) {
             activeGame.sockets.push(socket.id);
           }
         } else {
           activeGames.set(roomId, {
-            game,
+            game: updatedGame,
             sockets: [socket.id]
           });
         }
         
         // Notify the player they've joined
-        socket.emit('room_joined', { roomId, game });
+        socket.emit('room_joined', { roomId, game: updatedGame });
         
         // Notify other players in the room
         socket.to(roomId).emit('player_joined', { 
-          game,
+          game: updatedGame,
           playerId: socket.userId
         });
         
@@ -468,21 +520,32 @@ module.exports = (io) => {
         }
         
         // Broadcast updated public games if the game is public
-        if (!game.isPrivate) {
+        if (!updatedGame.isPrivate) {
           broadcastPublicGames();
         }
+        
+        releaseRoomLock(roomId);
       } catch (error) {
         console.error('Error joining room:', error);
         socket.emit('game_error', { message: 'Failed to join game' });
+        releaseRoomLock(roomId);
       }
     });
     
     // Leave room
     socket.on('leave_room', async ({ roomId }) => {
+      // Acquire lock to prevent race conditions
+      const lockAcquired = await acquireRoomLock(roomId);
+      if (!lockAcquired) {
+        socket.emit('game_error', { message: 'Server busy, please try again' });
+        return;
+      }
+      
       try {
         if (!socket.userId || !roomId) {
           console.log('Invalid leave_room request: missing userId or roomId');
           socket.emit('leave_room_confirmed', { roomId, success: false });
+          releaseRoomLock(roomId);
           return;
         }
         
@@ -508,56 +571,58 @@ module.exports = (io) => {
           // Send confirmation to client
           socket.emit('leave_room_confirmed', { roomId, success: true });
           socket.isLeavingRoom = false;
+          releaseRoomLock(roomId);
           return;
         }
         
-        // Remove player from game - improved player finding logic
-        const playerIndex = game.players.findIndex(p => {
-          if (socket.isGuest) {
-            return p.guestId === socket.userId;
-          } else {
-            // Handle both string and object IDs
-            const playerUserId = p.userId ? (typeof p.userId === 'object' ? p.userId.toString() : p.userId.toString()) : null;
-            const socketUserId = socket.userId.toString();
-            return playerUserId === socketUserId;
-          }
-        });
+        // Build the query to find and remove player atomically
+        const playerQuery = socket.isGuest 
+          ? { 'players.guestId': socket.userId }
+          : { 'players.userId': socket.userId };
         
-        console.log(`Found player at index ${playerIndex} for user ${socket.userId} in game ${roomId}`);
+        // Use findOneAndUpdate with $pull for atomic removal
+        const updatedGame = await Game.findOneAndUpdate(
+          { roomId, ...playerQuery },
+          {
+            $pull: {
+              players: socket.isGuest 
+                ? { guestId: socket.userId }
+                : { userId: socket.userId }
+            }
+          },
+          { new: true }
+        );
         
-        if (playerIndex !== -1) {
-          // Remove the player from the array
-          game.players.splice(playerIndex, 1);
+        if (updatedGame) {
+          console.log(`Player ${socket.userId} removed from game ${roomId}`);
           
           // If no players left, delete the game
-          if (game.players.length === 0) {
+          if (updatedGame.players.length === 0) {
             console.log(`Deleting game ${roomId} as no players remain`);
-            
-            // Use deleteOne instead of remove (which is deprecated)
-            const deleteResult = await Game.deleteOne({ roomId });
-            console.log(`Delete result: ${JSON.stringify(deleteResult)}`);
-            
-            // Make sure to remove from activeGames
+            await Game.deleteOne({ roomId });
             activeGames.delete(roomId);
           } else {
             // If the host left, assign a new host
-            if (game.players.every(p => !p.isHost)) {
+            const hasHost = updatedGame.players.some(p => p.isHost);
+            if (!hasHost && updatedGame.players.length > 0) {
               console.log(`Assigning new host in game ${roomId}`);
-              game.players[0].isHost = true;
+              await Game.findOneAndUpdate(
+                { roomId },
+                { $set: { 'players.0.isHost': true } }
+              );
+              updatedGame.players[0].isHost = true;
             }
-            
-            await game.save();
             
             // Update active games
             const activeGame = activeGames.get(roomId);
             if (activeGame) {
-              activeGame.game = game;
+              activeGame.game = updatedGame;
               activeGame.sockets = activeGame.sockets.filter(id => id !== socket.id);
             }
             
             // Notify other players
             io.to(roomId).emit('player_left', { 
-              game,
+              game: updatedGame,
               playerId: socket.userId
             });
           }
@@ -573,18 +638,14 @@ module.exports = (io) => {
         const activeGame = activeGames.get(roomId);
         if (activeGame) {
           activeGame.sockets = activeGame.sockets.filter(id => id !== socket.id);
-          if (activeGame.sockets.length === 0) {
+          if (activeGame.sockets.length === 0 && (!updatedGame || updatedGame.players.length === 0)) {
             console.log(`Removing game ${roomId} from activeGames as no sockets remain`);
             activeGames.delete(roomId);
           }
         }
 
         // Update public games list for all clients
-        const publicGames = await Game.find({ isPrivate: false, status: 'waiting' })
-          .populate('hostId', 'username')
-          .populate('players.userId', 'username');
-
-        io.emit('public_games_update', { games: publicGames });
+        broadcastPublicGames();
 
         // Always remove from usersInGames when leaving a room
         if (!socket.isGuest && socket.userId) {
@@ -601,6 +662,7 @@ module.exports = (io) => {
         
         console.log(`Player ${socket.userId} successfully left room ${roomId}`);
         socket.isLeavingRoom = false;
+        releaseRoomLock(roomId);
       } catch (error) {
         console.error('Error leaving room:', error);
         socket.emit('game_error', { message: 'Failed to leave room' });
@@ -608,6 +670,7 @@ module.exports = (io) => {
         // Still send confirmation to prevent client from getting stuck
         socket.emit('leave_room_confirmed', { roomId, success: false });
         socket.isLeavingRoom = false;
+        releaseRoomLock(roomId);
       }
     });
     

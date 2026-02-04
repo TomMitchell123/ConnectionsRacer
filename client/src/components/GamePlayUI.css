@@ -5,26 +5,26 @@
   flex-direction: column;
   align-items: center;
   width: 100%;
-  max-width: 800px;
+  max-width: 600px;
   margin: 0 auto;
-  padding: 20px;
+  padding: 10px 15px;
 }
 
 .player-stats {
   display: flex;
-  justify-content: space-around;
+  justify-content: center;
   width: 100%;
-  margin-bottom: 20px;
+  margin-bottom: 10px;
   flex-wrap: wrap;
 }
 
 .player-stat-card {
   background-color: var(--bg-secondary);
-  border-radius: 8px;
-  padding: 10px 15px;
-  margin: 5px;
-  min-width: 150px;
-  box-shadow: 0 2px 4px var(--shadow-color);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin: 3px;
+  min-width: 110px;
+  box-shadow: 0 1px 3px var(--shadow-color);
   transition: all 0.2s ease;
 }
 
@@ -35,24 +35,26 @@
 
 .player-name {
   font-weight: bold;
-  margin-bottom: 5px;
+  margin-bottom: 2px;
   color: var(--text-primary);
+  font-size: 0.85rem;
 }
 
 .player-lives {
   color: #e55;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
+  font-size: 0.8rem;
 }
 
 .category-badges {
   display: flex;
-  gap: 5px;
-  margin-top: 5px;
+  gap: 3px;
+  margin-top: 3px;
 }
 
 .category-badge {
-  width: 20px;
-  height: 20px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   transition: all 0.3s ease;
 }
@@ -64,71 +66,75 @@
 .found-groups {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   width: 100%;
-  margin-bottom: 20px;
+  margin-bottom: 10px;
 }
 
 .found-group {
-  padding: 12px;
-  border-radius: 8px;
+  padding: 8px;
+  border-radius: 6px;
   color: black;
   text-align: center;
 }
 
 .group-category {
   font-weight: bold;
-  font-size: 18px;
-  margin-bottom: 5px;
+  font-size: 13px;
+  margin-bottom: 2px;
   color: black;
+  text-transform: uppercase;
 }
 
 .group-words {
-  font-size: 16px;
+  font-size: 12px;
   color: black;
 }
 
 .word-grid-container {
   position: relative;
   width: 100%;
-  margin-bottom: 30px;
+  margin-bottom: 12px;
 }
 
 .word-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  grid-gap: 15px;
+  grid-gap: 8px;
   width: 100%;
 }
 
 .word-card {
   background-color: var(--bg-secondary);
-  border: 2px solid var(--border-color);
-  border-radius: 8px;
-  padding: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 8px 6px;
   text-align: center;
-  font-size: 18px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 80px;
   color: var(--text-primary);
+  aspect-ratio: 1 / 0.85;
+  text-transform: uppercase;
+  word-break: break-word;
+  line-height: 1.15;
 }
 
 .word-card:hover {
   background-color: var(--bg-tertiary);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .word-card.selected {
   background-color: var(--primary-color);
   color: white;
   border-color: var(--primary-hover);
-  transform: translateY(-3px);
-  box-shadow: 0 4px 8px var(--shadow-color);
+  transform: scale(1.02);
+  box-shadow: 0 2px 5px var(--shadow-color);
 }
 
 .word-card.found {
@@ -137,23 +143,23 @@
 }
 
 .game-instructions {
-  margin: 20px 0;
+  margin: 8px 0;
   text-align: center;
-  font-size: 18px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
 .game-controls {
   display: flex;
   justify-content: center;
-  gap: 15px;
-  margin-top: 20px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .shuffle-button, .submit-button {
-  padding: 12px 24px;
-  font-size: 16px;
-  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-radius: 5px;
   cursor: pointer;
   transition: all 0.2s ease;
   font-weight: 500;
@@ -370,16 +376,16 @@
 
 .unfound-categories {
   width: 100%;
-  margin-top: 20px;
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .unfound-categories h3 {
   text-align: center;
-  margin-bottom: 15px;
-  font-size: 1.5rem;
+  margin-bottom: 8px;
+  font-size: 1rem;
   color: var(--text-primary);
 }
 
@@ -391,4 +397,123 @@
 /* Make the last group not have bottom margin */
 .unfound-categories .found-group:last-child {
   margin-bottom: 0;
+}
+
+/* Mobile Responsive - ALWAYS keep 4 columns */
+@media (max-width: 480px) {
+  .game-play-container {
+    padding: 8px 10px;
+  }
+  
+  .player-stat-card {
+    min-width: 85px;
+    padding: 5px 8px;
+  }
+  
+  .player-name {
+    font-size: 0.7rem;
+  }
+  
+  .player-lives {
+    font-size: 0.65rem;
+  }
+  
+  .category-badge {
+    width: 11px;
+    height: 11px;
+  }
+  
+  .word-grid {
+    grid-gap: 5px;
+  }
+  
+  .word-card {
+    padding: 6px 4px;
+    font-size: 11px;
+    border-radius: 4px;
+  }
+  
+  .found-group {
+    padding: 6px;
+  }
+  
+  .group-category {
+    font-size: 11px;
+  }
+  
+  .group-words {
+    font-size: 10px;
+  }
+  
+  .game-instructions {
+    font-size: 11px;
+    margin: 6px 0;
+  }
+  
+  .game-controls {
+    gap: 6px;
+  }
+  
+  .shuffle-button, .submit-button, .deselect-button {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  
+  .no-lives-message {
+    font-size: 0.8rem;
+    padding: 7px 10px;
+  }
+  
+  .back-to-lobby-button {
+    padding: 8px 16px;
+    font-size: 12px;
+  }
+  
+  .submission-history h3 {
+    font-size: 0.85rem;
+  }
+  
+  .submission-item {
+    font-size: 0.75rem;
+  }
+  
+  .submission-time {
+    font-size: 0.7rem;
+    min-width: 45px;
+  }
+  
+  .unfound-categories h3 {
+    font-size: 0.9rem;
+  }
+}
+
+/* Very small screens - still 4 columns */
+@media (max-width: 360px) {
+  .word-grid {
+    grid-gap: 4px;
+  }
+  
+  .word-card {
+    padding: 5px 3px;
+    font-size: 10px;
+  }
+  
+  .game-controls {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  
+  .shuffle-button, .submit-button, .deselect-button {
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+  
+  .player-stat-card {
+    min-width: 75px;
+    padding: 4px 6px;
+  }
+  
+  .player-name {
+    font-size: 0.65rem;
+  }
 } 
