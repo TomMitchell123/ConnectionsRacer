@@ -62,13 +62,21 @@ router.post('/today/submit', async (req, res) => {
         // Token invalid, continue as guest
       }
     }
+
+    // If the request is authenticated, treat it as a user submission (ignore guestId).
+    // If the token is missing/invalid, fall back to guestId matching.
+    const effectiveGuestId = userId ? null : guestId;
+
+    if (!userId && !effectiveGuestId) {
+      return res.status(400).json({ message: 'Missing guestId (or valid auth token) for submission' });
+    }
     
     const challenge = await DailyChallenge.getTodaysChallenge();
     
     // Check if user already submitted today
     const existingEntry = challenge.leaderboard.find(entry => 
       (userId && entry.userId?.toString() === userId) ||
-      (guestId && entry.guestId === guestId)
+      (effectiveGuestId && entry.guestId === effectiveGuestId)
     );
     
     if (existingEntry) {
@@ -81,8 +89,8 @@ router.post('/today/submit', async (req, res) => {
     // Generate a proper username
     let displayName = username;
     if (!displayName || displayName === 'undefined' || displayName === 'null') {
-      if (guestId && guestId.length >= 6) {
-        displayName = `Guest_${guestId.substring(0, 6)}`;
+      if (effectiveGuestId && effectiveGuestId.length >= 6) {
+        displayName = `Guest_${effectiveGuestId.substring(0, 6)}`;
       } else {
         // Generate a random ID if no guestId
         displayName = `Guest_${Math.random().toString(36).substring(2, 8)}`;
@@ -92,7 +100,7 @@ router.post('/today/submit', async (req, res) => {
     // Add to leaderboard
     const entry = {
       userId,
-      guestId,
+      guestId: effectiveGuestId,
       username: displayName,
       completionTime,
       solved,
@@ -118,16 +126,25 @@ router.post('/today/submit', async (req, res) => {
     await challenge.save();
     
     // Calculate rank
+    // Rank by categoriesFound (desc), then completionTime (asc)
     const sortedLeaderboard = [...challenge.leaderboard].sort((a, b) => {
-      if (a.solved && !b.solved) return -1;
-      if (!a.solved && b.solved) return 1;
-      if (a.solved && b.solved) return a.completionTime - b.completionTime;
-      return b.categoriesFound - a.categoriesFound;
+      const aFound = typeof a.categoriesFound === 'number' ? a.categoriesFound : 0;
+      const bFound = typeof b.categoriesFound === 'number' ? b.categoriesFound : 0;
+      if (aFound !== bFound) return bFound - aFound;
+
+      const aTime = typeof a.completionTime === 'number' ? a.completionTime : Number.POSITIVE_INFINITY;
+      const bTime = typeof b.completionTime === 'number' ? b.completionTime : Number.POSITIVE_INFINITY;
+      if (aTime !== bTime) return aTime - bTime;
+
+      // Stable-ish fallback
+      const aSubmitted = a.submittedAt ? new Date(a.submittedAt).getTime() : Number.POSITIVE_INFINITY;
+      const bSubmitted = b.submittedAt ? new Date(b.submittedAt).getTime() : Number.POSITIVE_INFINITY;
+      return aSubmitted - bSubmitted;
     });
     
     const rank = sortedLeaderboard.findIndex(e => 
       (userId && e.userId?.toString() === userId) ||
-      (guestId && e.guestId === guestId)
+      (effectiveGuestId && e.guestId === effectiveGuestId)
     ) + 1;
     
     res.json({
@@ -155,18 +172,29 @@ router.get('/today/leaderboard', async (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     const limit = parseInt(req.query.limit) || 50;
     
-    // Sort leaderboard
-    const sortedLeaderboard = [...challenge.leaderboard].sort((a, b) => {
-      if (a.solved && !b.solved) return -1;
-      if (!a.solved && b.solved) return 1;
-      if (a.solved && b.solved) return a.completionTime - b.completionTime;
-      return b.categoriesFound - a.categoriesFound;
-    }).slice(0, limit);
+    // Sort leaderboard: categoriesFound (desc), then completionTime (asc)
+    const sortedLeaderboard = [...challenge.leaderboard]
+      .sort((a, b) => {
+        const aFound = typeof a.categoriesFound === 'number' ? a.categoriesFound : 0;
+        const bFound = typeof b.categoriesFound === 'number' ? b.categoriesFound : 0;
+        if (aFound !== bFound) return bFound - aFound;
+
+        const aTime = typeof a.completionTime === 'number' ? a.completionTime : Number.POSITIVE_INFINITY;
+        const bTime = typeof b.completionTime === 'number' ? b.completionTime : Number.POSITIVE_INFINITY;
+        if (aTime !== bTime) return aTime - bTime;
+
+        const aSubmitted = a.submittedAt ? new Date(a.submittedAt).getTime() : Number.POSITIVE_INFINITY;
+        const bSubmitted = b.submittedAt ? new Date(b.submittedAt).getTime() : Number.POSITIVE_INFINITY;
+        return aSubmitted - bSubmitted;
+      })
+      .slice(0, limit);
     
     res.json({
       date: challenge.date,
       leaderboard: sortedLeaderboard.map((entry, index) => ({
         rank: index + 1,
+        userId: entry.userId ? entry.userId.toString() : null,
+        guestId: entry.guestId || null,
         username: entry.username,
         completionTime: entry.completionTime,
         solved: entry.solved,

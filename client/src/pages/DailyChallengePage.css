@@ -516,14 +516,19 @@
 .submission-result {
   font-weight: 500;
   font-size: 0.75rem;
+  min-width: 96px;
+  text-align: right;
 }
 
 .submission-item.correct .submission-result {
   color: var(--success-color);
+  font-weight: 700;
 }
 
 .submission-item.incorrect .submission-result {
-  color: var(--danger-color);
+  color: #dc3545; /* stronger red for readability */
+  font-weight: 700;
+  opacity: 1;
 }
 
 /* Results Section - horizontal layout */

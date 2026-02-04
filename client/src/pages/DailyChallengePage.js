@@ -5,9 +5,23 @@ import './DailyChallengePage.css';
 
 const DailyChallengePage = () => {
   const { user, isGuest, guestId } = useAuth();
+  const token = localStorage.getItem('token');
+  const [povGuestId, setPovGuestId] = useState(() => guestId || localStorage.getItem('guestId'));
   const [challenge, setChallenge] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Ensure we always have a stable guestId when not authenticated.
+  // (We can't rely on AuthContext's isGuest flag for this page.)
+  useEffect(() => {
+    if (user?._id) return;
+    let gid = guestId || localStorage.getItem('guestId');
+    if (!gid) {
+      gid = `guest_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
+      localStorage.setItem('guestId', gid);
+    }
+    setPovGuestId(gid);
+  }, [user?._id, guestId]);
   
   // Game state
   const [gameStatus, setGameStatus] = useState('idle'); // idle, countdown, playing, completed
@@ -385,11 +399,13 @@ const DailyChallengePage = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(localStorage.getItem('token') && { 'x-auth-token': localStorage.getItem('token') })
+          ...(token && { 'x-auth-token': token })
         },
         body: JSON.stringify({
-          username: user?.username || (guestId ? `Guest_${guestId.substring(0, 6)}` : `Guest_${Math.random().toString(36).substring(2, 8)}`),
-          guestId: isGuest ? guestId : null,
+          username: user?.username || (povGuestId ? `Guest_${povGuestId.substring(0, 6)}` : `Guest_${Math.random().toString(36).substring(2, 8)}`),
+          // Always send guestId (server will ignore it if the token is valid)
+          // This prevents rank=0/highlight issues when a stale/invalid token exists in localStorage.
+          guestId: povGuestId || null,
           completionTime: currentTime,
           solved,
           categoriesFound: finalFoundGroups.length,
@@ -543,7 +559,7 @@ const DailyChallengePage = () => {
             <div className="player-stats">
               <div className="player-stat-card current-player">
                 <div className="player-name">
-                  {user?.username || (guestId ? `Guest_${guestId.substring(0, 6)}` : 'You')} (You)
+                  {user?.username || (povGuestId ? `Guest_${povGuestId.substring(0, 6)}` : 'You')} (You)
                 </div>
                 <div className="player-lives">Lives: {lives}</div>
                 <div className="category-badges">
@@ -693,13 +709,17 @@ const DailyChallengePage = () => {
               )}
             </div>
 
-            {rank && totalPlayers && (
+            {typeof rank === 'number' && rank > 0 && typeof totalPlayers === 'number' && totalPlayers > 0 && (
               <div className="rank-display">
                 <div className="rank-number">#{rank}</div>
                 <div className="rank-context">
                   of {totalPlayers} today
                   <span className="percentile">
-                    Top {Math.round((1 - (rank - 1) / totalPlayers) * 100)}%
+                    {(() => {
+                      const betterThan = Math.round(((totalPlayers - rank) / totalPlayers) * 100);
+                      const topPercent = Math.max(1, Math.round((rank / totalPlayers) * 100));
+                      return `Better than ${betterThan}% of players (Top ${topPercent}%)`;
+                    })()}
                   </span>
                 </div>
               </div>
@@ -734,7 +754,14 @@ const DailyChallengePage = () => {
                   {leaderboard.map((entry, index) => (
                     <div 
                       key={index} 
-                      className={`leaderboard-row ${entry.username === (user?.username || `Guest_${(guestId || '').substring(0, 6)}`) ? 'current-user' : ''}`}
+                      className={`leaderboard-row ${
+                        (
+                          (entry.userId && user?._id && entry.userId === user._id) ||
+                          (entry.guestId && povGuestId && entry.guestId === povGuestId)
+                        )
+                          ? 'current-user'
+                          : ''
+                      }`}
                     >
                       <span className="lb-rank">
                         {entry.rank <= 3 ? ['🥇', '🥈', '🥉'][entry.rank - 1] : `#${entry.rank}`}
