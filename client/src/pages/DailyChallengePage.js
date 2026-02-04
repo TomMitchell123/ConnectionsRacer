@@ -143,7 +143,7 @@ const DailyChallengePage = () => {
         }
         
         // Fetch leaderboard
-        const leaderboardRes = await fetch(`${apiUrl}/api/daily/today/leaderboard?limit=20`);
+        const leaderboardRes = await fetch(`${apiUrl}/api/daily/today/leaderboard?limit=200`);
         if (leaderboardRes.ok) {
           const leaderboardData = await leaderboardRes.json();
           setLeaderboard(leaderboardData.leaderboard || []);
@@ -404,7 +404,7 @@ const DailyChallengePage = () => {
         setTotalPlayers(data.totalPlayers);
         
         // Refresh leaderboard
-        const leaderboardRes = await fetch(`${apiUrl}/api/daily/today/leaderboard?limit=20`);
+        const leaderboardRes = await fetch(`${apiUrl}/api/daily/today/leaderboard?limit=200`);
         if (leaderboardRes.ok) {
           const leaderboardData = await leaderboardRes.json();
           setLeaderboard(leaderboardData.leaderboard || []);

@@ -156,7 +156,7 @@ const ShareResults = ({
         <div className="link-box">
           <input 
             type="text" 
-            value="connectionracer.com/daily" 
+            value="www.connectionracer.com/daily" 
             readOnly 
             onClick={(e) => e.target.select()}
           />
