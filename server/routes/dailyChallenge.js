@@ -7,7 +7,7 @@ const auth = require('../middleware/auth');
 router.get('/today', async (req, res) => {
   try {
     const challenge = await DailyChallenge.getTodaysChallenge();
-    
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     // Return puzzle and ghost info (but not full replay data yet)
     res.json({
       date: challenge.date,
@@ -36,7 +36,7 @@ router.get('/today', async (req, res) => {
 router.get('/today/ghosts', async (req, res) => {
   try {
     const challenge = await DailyChallenge.getTodaysChallenge();
-    
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({
       date: challenge.date,
       ghosts: challenge.ghostReplays.map(g => ({
@@ -169,6 +169,7 @@ router.post('/today/submit', async (req, res) => {
 router.get('/today/leaderboard', async (req, res) => {
   try {
     const challenge = await DailyChallenge.getTodaysChallenge();
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     const limit = parseInt(req.query.limit) || 50;
     
     // Sort leaderboard

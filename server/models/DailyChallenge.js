@@ -60,8 +60,9 @@ dailyChallengeSchema.index({ 'leaderboard.completionTime': 1 });
 dailyChallengeSchema.index({ 'leaderboard.solved': -1, 'leaderboard.completionTime': 1 });
 
 // Static method to get or create today's challenge
+// Use US Eastern so the daily rolls at midnight ET and the date matches US users' calendars
 dailyChallengeSchema.statics.getTodaysChallenge = async function() {
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); // YYYY-MM-DD
   let challenge = await this.findOne({ date: today });
   
   if (!challenge) {
@@ -75,7 +76,8 @@ dailyChallengeSchema.statics.getTodaysChallenge = async function() {
     challenge = await this.create({
       date: today,
       puzzle,
-      ghostReplays
+      ghostReplays,
+      leaderboard: [] // fresh leaderboard for the new day
     });
   }
   

@@ -482,11 +482,16 @@ const DailyChallengePage = () => {
       <div className="daily-header">
         <h1>Daily Challenge</h1>
         <p className="daily-date">
-          {new Date(challenge?.date).toLocaleDateString('en-US', { 
-            weekday: 'long', 
-            month: 'long', 
-            day: 'numeric' 
-          })}
+          {challenge?.date && (() => {
+            // Parse as noon UTC so the calendar day doesn't shift in other timezones
+            const d = new Date(challenge.date + 'T12:00:00Z');
+            return d.toLocaleDateString('en-US', { 
+              weekday: 'long', 
+              month: 'long', 
+              day: 'numeric',
+              timeZone: 'America/New_York'
+            });
+          })()}
         </p>
         {challenge?.stats && (
           <div className="daily-stats-preview">
