@@ -12,7 +12,7 @@ export const fmtTime = (seconds) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-export const initial = (name) => (String(name || '?').replace(/^Guest_/, '')[0] || '?').toUpperCase();
+export const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
 
 // Stable color for a name (used where there is no seat order, e.g. the daily leaderboard).
 export const colorFor = (name) => {

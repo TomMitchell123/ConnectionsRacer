@@ -1,5 +1,6 @@
 /* Shared components for the redesign. Prefixed cr- so they never collide with
    older page styles. Sizes are in px because the root font size is 13px. */
+.cr-page, .cr-page *, .cr-page *::before, .cr-page *::after { box-sizing: border-box; }
 .cr-page { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 28px; font-size: 15px; line-height: 1.45; }
 .cr-title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
 .cr-section-title { margin: 0; font-size: 17px; font-weight: 700; }
