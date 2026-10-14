@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import './AuthPages.css';
 import axios from 'axios';
+import { useAuth } from '../contexts/AuthContext';
 import googleIcon from '../google-icon.png';
+import './AuthPages.css';
 
 const LoginPage = () => {
   const [usernameOrEmail, setUsernameOrEmail] = useState('');
@@ -16,32 +16,18 @@ const LoginPage = () => {
   const [verificationEmail, setVerificationEmail] = useState('');
   const [resendLoading, setResendLoading] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
-  const formRef = useRef(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (formRef.current) {
-        formRef.current.classList.add('active');
-      }
-    }, 300);
-    
-    return () => clearTimeout(timer);
-  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
     if (!usernameOrEmail || !password) {
       setError('Please fill in all fields');
       return;
     }
-    
     try {
       setError('');
       setLoading(true);
       setResendSuccess(false);
       const result = await login(usernameOrEmail, password);
-      
       if (result.success) {
         navigate('/');
       } else if (result.requiresVerification) {
@@ -60,8 +46,7 @@ const LoginPage = () => {
     }
   };
 
-  const handlePlayAsGuest = (e) => {
-    e.preventDefault();
+  const handlePlayAsGuest = () => {
     playAsGuest();
     navigate('/');
   };
@@ -69,7 +54,7 @@ const LoginPage = () => {
   const handleResendVerification = async () => {
     try {
       setResendLoading(true);
-      const response = await axios.post('/api/auth/resend-verification', { email: verificationEmail });
+      await axios.post('/api/auth/resend-verification', { email: verificationEmail });
       setResendSuccess(true);
       setError('');
     } catch (err) {
@@ -84,100 +69,82 @@ const LoginPage = () => {
     try {
       setError('');
       const result = await loginWithGoogle();
-      if (result.success) {
-        navigate('/');
-      } else {
-        setError(result.message || 'Google login failed');
-      }
+      if (!result.success) setError(result.message || 'Google login failed');
     } catch (err) {
       setError('An error occurred during Google login');
     }
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-container">
+    <div className="auth">
+      <section className="cr-card auth-card">
         <h1>Login</h1>
-        {error && <div className="auth-error">{error}</div>}
-        
-        <form ref={formRef} onSubmit={handleSubmit} className="auth-form form">
-          <div className="form-group">
-            <label htmlFor="usernameOrEmail">Username or Email</label>
-            <input
-              type="text"
-              id="usernameOrEmail"
-              value={usernameOrEmail}
-              onChange={(e) => setUsernameOrEmail(e.target.value)}
-              required
-              className="form-control"
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <input
-              type="password"
-              id="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="form-control"
-            />
-          </div>
-          <div className="forgot-password-link">
-            <Link to="/forgot-password">Forgot Password?</Link>
-          </div>
-          <button 
-            type="submit" 
-            className="auth-button" 
-            disabled={loading}
-          >
-            {loading ? 'Logging in...' : 'Login'}
-          </button>
-        </form>
-        
-        <div className="auth-divider">OR</div>
-        
-        <button 
-          onClick={handleGoogleLogin} 
-          className="google-button"
-        >
-          <img src={googleIcon} alt="Google" className="google-icon" />
-          Continue with Google
-        </button>
-        
-        <div className="auth-divider">OR</div>
-        
-        <button 
-          onClick={handlePlayAsGuest} 
-          className="guest-button"
-        >
-          Play as Guest
-        </button>
-        
+        {error && <p className="auth-msg error" role="alert">{error}</p>}
+
         {showResendButton && (
-          <div className="resend-verification">
-            <p>Didn't receive the email?</p>
+          <div className="auth-stack">
+            <p className="cr-muted">Didn't receive the email?</p>
             {resendSuccess ? (
-              <div className="resend-success">Email Sent!</div>
+              <p className="auth-msg success" role="status">Email sent</p>
             ) : (
-              <button 
-                onClick={handleResendVerification}
-                disabled={resendLoading}
-                className="auth-button resend-button"
-              >
-                {resendLoading ? 'Sending...' : 'Resend Verification Email'}
+              <button type="button" className="cr-btn auth-btn" onClick={handleResendVerification} disabled={resendLoading}>
+                {resendLoading ? 'Sending' : 'Resend Verification Email'}
               </button>
             )}
           </div>
         )}
-        
+
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
+          <div className="auth-field">
+            <label htmlFor="usernameOrEmail">Username or Email</label>
+            <input
+              type="text"
+              id="usernameOrEmail"
+              className="cr-input"
+              value={usernameOrEmail}
+              onChange={(e) => setUsernameOrEmail(e.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+          </div>
+          <div className="auth-field">
+            <label htmlFor="password">Password</label>
+            <input
+              type="password"
+              id="password"
+              className="cr-input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
+          <div className="auth-row">
+            <Link to="/forgot-password">Forgot Password?</Link>
+          </div>
+          <button type="submit" className="cr-btn solid auth-btn" disabled={loading}>
+            {loading ? 'Logging in' : 'Login'}
+          </button>
+        </form>
+
+        <div className="auth-or">or</div>
+
+        <div className="auth-stack">
+          <button type="button" className="cr-btn auth-btn auth-google" onClick={handleGoogleLogin}>
+            <img src={googleIcon} alt="" />
+            Continue with Google
+          </button>
+          <button type="button" className="cr-btn auth-btn" onClick={handlePlayAsGuest}>
+            Play as Guest
+          </button>
+        </div>
+
         <div className="auth-links">
           <p>Don't have an account? <Link to="/register">Register</Link></p>
-          <p><Link to="/">Back to Home</Link></p>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
 
-export default LoginPage; 
+export default LoginPage;

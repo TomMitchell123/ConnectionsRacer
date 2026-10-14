@@ -1,0 +1,16 @@
+{
+  "name": "connectionsracer-dev-harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local-only dev tooling for ConnectionsRacer (in-memory MongoDB server wrapper + socket bots). Not used by production builds.",
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "server:local": "node scripts/server-local.js",
+    "bot": "node scripts/bot.js",
+    "verify": "node scripts/verify-e2e.js"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "^11.3.0",
+    "socket.io-client": "^4.8.1"
+  }
+}

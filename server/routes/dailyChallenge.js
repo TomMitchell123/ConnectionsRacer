@@ -1,233 +1,351 @@
+// Daily challenge. The server holds the solution, validates every guess, enforces lives and
+// computes the time. Clients only ever get the 16 words until a group is solved or the run ends.
+//
+// Identity: a valid x-auth-token (or Authorization: Bearer) means a registered player; otherwise a
+// guestId (body, x-guest-id header, or ?guestId=) identifies a guest. One run per player per day.
 const express = require('express');
-const router = express.Router();
+const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+const rateLimit = require('express-rate-limit');
 const DailyChallenge = require('../models/DailyChallenge');
-const auth = require('../middleware/auth');
+const DailyAttempt = require('../models/DailyAttempt');
+const User = require('../models/User');
+const { runExclusive } = require('../utils/serialQueue');
+const { validateConnection, groupWords, categoryOfWord, levelOf } = require('../utils/gameGenerator');
+const { guestName, validGuestId, cleanWords, sameSet } = require('../utils/identity');
 
-// Get today's daily challenge
+const router = express.Router();
+const LIVES = 4;
+
+const noStore = (res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+
+const identify = (req) => {
+  const raw = req.header('x-auth-token') || (req.header('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (raw) {
+    try {
+      const decoded = jwt.verify(raw, process.env.JWT_SECRET);
+      const id = decoded && decoded.user && decoded.user.id;
+      if (typeof id === 'string' && mongoose.isValidObjectId(id)) return { userId: id, key: `u:${id}` };
+    } catch (_) { /* fall back to guest */ }
+  }
+  const guestId = [req.body && req.body.guestId, req.header('x-guest-id'), req.query.guestId]
+    .find((v) => validGuestId(v));
+  return guestId ? { guestId, key: `g:${guestId}` } : null;
+};
+
+const statsOf = (challenge) => ({
+  totalAttempts: challenge.totalAttempts || 0,
+  totalSolves: challenge.totalSolves || 0,
+  averageTime: challenge.totalSolves
+    ? Math.round((challenge.totalSolveTime || challenge.averageTime * challenge.totalSolves) / challenge.totalSolves)
+    : 0,
+  solveRate: challenge.totalAttempts ? Math.round((challenge.totalSolves / challenge.totalAttempts) * 100) : 0,
+});
+
+const sortEntries = (entries) => [...entries].sort((a, b) => {
+  const af = typeof a.categoriesFound === 'number' ? a.categoriesFound : 0;
+  const bf = typeof b.categoriesFound === 'number' ? b.categoriesFound : 0;
+  if (af !== bf) return bf - af;
+  const at = typeof a.completionTime === 'number' ? a.completionTime : Infinity;
+  const bt = typeof b.completionTime === 'number' ? b.completionTime : Infinity;
+  if (at !== bt) return at - bt;
+  return new Date(a.submittedAt || 0) - new Date(b.submittedAt || 0);
+});
+
+const entryKey = (e) => (e.userId ? `u:${e.userId.toString()}` : e.guestId ? `g:${e.guestId}` : null);
+
+const rankOf = (challenge, key) => {
+  const sorted = sortEntries(challenge.leaderboard);
+  const rank = sorted.findIndex((e) => entryKey(e) === key) + 1;
+  const total = sorted.length;
+  return {
+    rank: rank || null,
+    totalPlayers: total,
+    // Share of the other players you finished ahead of.
+    betterThan: rank && total > 1 ? Math.round(((total - rank) / (total - 1)) * 100) : null,
+  };
+};
+
+const foundGroups = (puzzle, found) => found.map((ci) => ({
+  categoryIndex: ci,
+  level: levelOf(puzzle, ci),
+  categoryName: puzzle.categories[ci],
+  words: groupWords(puzzle, ci),
+}));
+
+const solutionOf = (puzzle) => puzzle.categories.map((name, ci) => ({
+  categoryIndex: ci, level: levelOf(puzzle, ci), name, words: groupWords(puzzle, ci),
+})).sort((a, b) => a.level - b.level);
+
+// What a player may see about their own run. The solution and per-word colors only once it is over.
+const attemptView = (challenge, attempt) => {
+  const puzzle = challenge.puzzle;
+  const done = !!attempt.finishedAt;
+  const view = {
+    date: attempt.date,
+    status: done ? 'done' : 'playing',
+    startedAt: attempt.startedAt,
+    serverNow: Date.now(),
+    lives: attempt.lives,
+    foundGroups: foundGroups(puzzle, attempt.found || []),
+    guesses: (attempt.guesses || []).map((g) => g.words),
+  };
+  if (done) {
+    view.result = {
+      solved: !!attempt.solved,
+      completionTime: attempt.completionTime,
+      categoriesFound: (attempt.found || []).length,
+      livesRemaining: attempt.lives,
+      mistakes: (attempt.guesses || []).filter((g) => g.result === 'incorrect').length,
+      solution: solutionOf(puzzle),
+      history: (attempt.guesses || []).map((g) => ({
+        words: g.words,
+        levels: g.words.map((w) => {
+          const ci = categoryOfWord(puzzle, w);
+          return ci === -1 ? null : levelOf(puzzle, ci);
+        }),
+        result: g.result,
+        oneAway: !!g.oneAway,
+      })),
+      ...rankOf(challenge, attempt.key),
+    };
+  }
+  return view;
+};
+
+// Guests can mint new ids, so cap how many runs one address can start per day.
+const guestStartLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => !!(identify(req) || {}).userId,
+  message: { message: 'Too many daily runs from this network today' },
+});
+
+// Today's puzzle: words only, plus aggregate stats and (when identified) your own run.
 router.get('/today', async (req, res) => {
   try {
     const challenge = await DailyChallenge.getTodaysChallenge();
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const who = identify(req);
+    const attempt = who ? await DailyAttempt.findOne({ date: challenge.date, key: who.key }) : null;
+    noStore(res);
     res.json({
       date: challenge.date,
-      puzzle: challenge.puzzle,
-      stats: {
-        totalAttempts: challenge.totalAttempts,
-        totalSolves: challenge.totalSolves,
-        averageTime: challenge.averageTime,
-        solveRate: challenge.totalAttempts > 0 
-          ? Math.round((challenge.totalSolves / challenge.totalAttempts) * 100) 
-          : 0
-      }
+      puzzle: { words: challenge.puzzle.words },
+      stats: statsOf(challenge),
+      me: attempt ? attemptView(challenge, attempt) : null,
     });
   } catch (error) {
-    console.error('Error getting daily challenge:', error);
+    console.error('Error getting daily challenge:', error.message);
     res.status(500).json({ message: 'Server error' });
   }
+});
+
+// Your run today (404 if you have not started).
+router.get('/today/me', async (req, res) => {
+  try {
+    const who = identify(req);
+    if (!who) return res.status(400).json({ message: 'Missing guestId or auth token' });
+    const challenge = await DailyChallenge.getTodaysChallenge();
+    const attempt = await DailyAttempt.findOne({ date: challenge.date, key: who.key });
+    noStore(res);
+    if (!attempt) return res.status(404).json({ message: 'Not started' });
+    res.json(attemptView(challenge, attempt));
+  } catch (error) {
+    console.error('Error getting daily run:', error.message);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Start today's run, or resume it. The clock starts here and cannot be paused.
+router.post('/today/start', guestStartLimiter, async (req, res) => {
+  try {
+    const who = identify(req);
+    if (!who) return res.status(400).json({ message: 'Missing guestId or auth token' });
+    const challenge = await DailyChallenge.getTodaysChallenge();
+    let attempt = await DailyAttempt.findOne({ date: challenge.date, key: who.key });
+    if (!attempt) {
+      let username = who.guestId ? guestName(who.guestId) : null;
+      if (who.userId) {
+        const user = await User.findById(who.userId).select('username').lean();
+        if (!user) return res.status(401).json({ message: 'Unknown user' });
+        username = user.username;
+      }
+      try {
+        attempt = await DailyAttempt.create({
+          date: challenge.date,
+          key: who.key,
+          userId: who.userId || null,
+          guestId: who.guestId || null,
+          username,
+          startedAt: new Date(),
+          lives: LIVES,
+          found: [],
+          guesses: [],
+        });
+      } catch (error) {
+        if (!error || error.code !== 11000) throw error;
+        attempt = await DailyAttempt.findOne({ date: challenge.date, key: who.key });
+      }
+    }
+    noStore(res);
+    res.json(attemptView(challenge, attempt));
+  } catch (error) {
+    console.error('Error starting daily run:', error.message);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Record a finished run on the leaderboard (atomic, so simultaneous finishers never collide).
+const recordResult = async (challenge, attempt) => {
+  const entry = {
+    userId: attempt.userId || null,
+    guestId: attempt.guestId || null,
+    username: attempt.username,
+    completionTime: attempt.completionTime,
+    solved: !!attempt.solved,
+    categoriesFound: (attempt.found || []).length,
+    livesRemaining: attempt.lives,
+    submittedAt: new Date(),
+    submissions: (attempt.guesses || []).map((g) => ({
+      words: g.words,
+      time: g.elapsedSeconds,
+      result: g.result,
+      categoryName: g.result === 'correct' ? challenge.puzzle.categories[g.categoryIndex] : undefined,
+    })),
+  };
+  const inc = { totalAttempts: 1 };
+  if (attempt.solved) {
+    inc.totalSolves = 1;
+    inc.totalSolveTime = attempt.completionTime;
+  }
+  const updated = await DailyChallenge.findOneAndUpdate(
+    { _id: challenge._id },
+    { $push: { leaderboard: entry }, $inc: inc },
+    { new: true }
+  );
+  if (updated && updated.totalSolves) {
+    await DailyChallenge.updateOne({ _id: challenge._id }, { $set: { averageTime: updated.totalSolveTime / updated.totalSolves } });
+  }
+  return updated || challenge;
+};
+
+// Submit one guess: { words: string[4], guestId? }.
+router.post('/today/guess', async (req, res) => {
+  try {
+    const who = identify(req);
+    if (!who) return res.status(400).json({ message: 'Missing guestId or auth token' });
+    const words = cleanWords(req.body && req.body.words);
+    const challenge = await DailyChallenge.getTodaysChallenge();
+    const out = await runExclusive(`daily|${challenge.date}|${who.key}`, async () => {
+      const attempt = await DailyAttempt.findOne({ date: challenge.date, key: who.key });
+      if (!attempt) return { status: 409, body: { message: 'Start the daily challenge first' } };
+      if (attempt.finishedAt) return { status: 409, body: { message: 'You already played today', ...attemptView(challenge, attempt) } };
+      const reject = (reason, message) => ({ status: 200, body: { result: 'rejected', reason, message, lives: attempt.lives } });
+      if (!words) return reject('invalid', 'Select 4 different words');
+      const puzzle = challenge.puzzle;
+      if (words.some((w) => !puzzle.words.includes(w))) return reject('invalid', 'Those words are not on the board');
+      const foundWords = (attempt.found || []).flatMap((ci) => groupWords(puzzle, ci));
+      if (words.some((w) => foundWords.includes(w))) return reject('already_found', 'Already found');
+      if ((attempt.guesses || []).some((g) => sameSet(g.words, words))) return reject('already_guessed', 'Already guessed!');
+
+      const now = new Date();
+      const elapsedSeconds = Math.max(0, (now - attempt.startedAt) / 1000);
+      const v = validateConnection(words, puzzle);
+      let group = null;
+      if (v.valid) {
+        attempt.found.push(v.categoryIndex);
+        attempt.guesses.push({ words, result: 'correct', categoryIndex: v.categoryIndex, oneAway: false, elapsedSeconds });
+        group = foundGroups(puzzle, [v.categoryIndex])[0];
+      } else {
+        attempt.lives = Math.max(0, attempt.lives - 1);
+        attempt.guesses.push({ words, result: 'incorrect', oneAway: !!v.oneAway, elapsedSeconds });
+      }
+      const solved = attempt.found.length >= puzzle.categories.length;
+      let fresh = challenge;
+      if (solved || attempt.lives === 0) {
+        attempt.finishedAt = now;
+        attempt.completionTime = Math.round(elapsedSeconds * 10) / 10;
+        attempt.solved = solved;
+      }
+      await attempt.save();
+      if (attempt.finishedAt) fresh = await recordResult(challenge, attempt);
+      const view = attemptView(fresh, attempt);
+      return {
+        status: 200,
+        body: {
+          result: v.valid ? 'correct' : 'incorrect',
+          oneAway: !v.valid && !!v.oneAway,
+          group,
+          lives: attempt.lives,
+          done: !!attempt.finishedAt,
+          final: view.result || null,
+        },
+      };
+    });
+    noStore(res);
+    res.status(out.status).json(out.body);
+  } catch (error) {
+    console.error('Error checking daily guess:', error.message);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Self-reported results are no longer accepted; the server records them as the run ends.
+router.post('/today/submit', (req, res) => {
+  res.status(410).json({ message: 'Results are recorded by the server. Use POST /api/daily/today/guess.' });
 });
 
 // Ghost replays removed; route kept for backwards compatibility (returns empty)
 router.get('/today/ghosts', async (req, res) => {
   try {
     const challenge = await DailyChallenge.getTodaysChallenge();
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    noStore(res);
     res.json({ date: challenge.date, ghosts: [] });
   } catch (error) {
-    console.error('Error getting ghosts:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-// Submit a daily challenge result
-router.post('/today/submit', async (req, res) => {
-  try {
-    const { 
-      username, 
-      guestId, 
-      completionTime, 
-      solved, 
-      categoriesFound, 
-      livesRemaining,
-      submissions 
-    } = req.body;
-    
-    // Get user ID from auth if available
-    let userId = null;
-    if (req.headers['x-auth-token']) {
-      try {
-        const jwt = require('jsonwebtoken');
-        const decoded = jwt.verify(req.headers['x-auth-token'], process.env.JWT_SECRET);
-        userId = decoded.user?.id;
-      } catch (e) {
-        // Token invalid, continue as guest
-      }
-    }
-
-    // If the request is authenticated, treat it as a user submission (ignore guestId).
-    // If the token is missing/invalid, fall back to guestId matching.
-    const effectiveGuestId = userId ? null : guestId;
-
-    if (!userId && !effectiveGuestId) {
-      return res.status(400).json({ message: 'Missing guestId (or valid auth token) for submission' });
-    }
-    
-    const challenge = await DailyChallenge.getTodaysChallenge();
-    
-    // Check if user already submitted today
-    const existingEntry = challenge.leaderboard.find(entry => 
-      (userId && entry.userId?.toString() === userId) ||
-      (effectiveGuestId && entry.guestId === effectiveGuestId)
-    );
-    
-    if (existingEntry) {
-      return res.status(400).json({ 
-        message: 'Already submitted today',
-        existingResult: existingEntry
-      });
-    }
-    
-    // Generate a proper username
-    let displayName = username;
-    if (!displayName || displayName === 'undefined' || displayName === 'null') {
-      if (effectiveGuestId && effectiveGuestId.length >= 6) {
-        displayName = `Guest_${effectiveGuestId.substring(0, 6)}`;
-      } else {
-        // Generate a random ID if no guestId
-        displayName = `Guest_${Math.random().toString(36).substring(2, 8)}`;
-      }
-    }
-    
-    // Add to leaderboard
-    const entry = {
-      userId,
-      guestId: effectiveGuestId,
-      username: displayName,
-      completionTime,
-      solved,
-      categoriesFound,
-      livesRemaining,
-      submissions,
-      submittedAt: new Date()
-    };
-    
-    challenge.leaderboard.push(entry);
-    
-    // Update stats
-    challenge.totalAttempts++;
-    if (solved) {
-      challenge.totalSolves++;
-      // Update average time
-      const solvedEntries = challenge.leaderboard.filter(e => e.solved && e.completionTime);
-      if (solvedEntries.length > 0) {
-        challenge.averageTime = solvedEntries.reduce((sum, e) => sum + e.completionTime, 0) / solvedEntries.length;
-      }
-    }
-    
-    await challenge.save();
-    
-    // Calculate rank
-    // Rank by categoriesFound (desc), then completionTime (asc)
-    const sortedLeaderboard = [...challenge.leaderboard].sort((a, b) => {
-      const aFound = typeof a.categoriesFound === 'number' ? a.categoriesFound : 0;
-      const bFound = typeof b.categoriesFound === 'number' ? b.categoriesFound : 0;
-      if (aFound !== bFound) return bFound - aFound;
-
-      const aTime = typeof a.completionTime === 'number' ? a.completionTime : Number.POSITIVE_INFINITY;
-      const bTime = typeof b.completionTime === 'number' ? b.completionTime : Number.POSITIVE_INFINITY;
-      if (aTime !== bTime) return aTime - bTime;
-
-      // Stable-ish fallback
-      const aSubmitted = a.submittedAt ? new Date(a.submittedAt).getTime() : Number.POSITIVE_INFINITY;
-      const bSubmitted = b.submittedAt ? new Date(b.submittedAt).getTime() : Number.POSITIVE_INFINITY;
-      return aSubmitted - bSubmitted;
-    });
-    
-    const rank = sortedLeaderboard.findIndex(e => 
-      (userId && e.userId?.toString() === userId) ||
-      (effectiveGuestId && e.guestId === effectiveGuestId)
-    ) + 1;
-    
-    res.json({
-      success: true,
-      rank,
-      totalPlayers: challenge.leaderboard.length,
-      percentile: Math.round((1 - (rank - 1) / challenge.leaderboard.length) * 100),
-      stats: {
-        totalAttempts: challenge.totalAttempts,
-        totalSolves: challenge.totalSolves,
-        averageTime: Math.round(challenge.averageTime),
-        solveRate: Math.round((challenge.totalSolves / challenge.totalAttempts) * 100)
-      }
-    });
-  } catch (error) {
-    console.error('Error submitting daily challenge:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// Get daily leaderboard
+// Today's leaderboard. Guest ids are never returned; `isMe` marks the caller's row when identified.
 router.get('/today/leaderboard', async (req, res) => {
   try {
     const challenge = await DailyChallenge.getTodaysChallenge();
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-    const limit = parseInt(req.query.limit) || 50;
-    
-    // Sort leaderboard: categoriesFound (desc), then completionTime (asc)
-    const sortedLeaderboard = [...challenge.leaderboard]
-      .sort((a, b) => {
-        const aFound = typeof a.categoriesFound === 'number' ? a.categoriesFound : 0;
-        const bFound = typeof b.categoriesFound === 'number' ? b.categoriesFound : 0;
-        if (aFound !== bFound) return bFound - aFound;
-
-        const aTime = typeof a.completionTime === 'number' ? a.completionTime : Number.POSITIVE_INFINITY;
-        const bTime = typeof b.completionTime === 'number' ? b.completionTime : Number.POSITIVE_INFINITY;
-        if (aTime !== bTime) return aTime - bTime;
-
-        const aSubmitted = a.submittedAt ? new Date(a.submittedAt).getTime() : Number.POSITIVE_INFINITY;
-        const bSubmitted = b.submittedAt ? new Date(b.submittedAt).getTime() : Number.POSITIVE_INFINITY;
-        return aSubmitted - bSubmitted;
-      })
-      .slice(0, limit);
-    
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 500);
+    const who = identify(req);
+    const sorted = sortEntries(challenge.leaderboard);
+    const row = (e, i) => ({
+      rank: i + 1,
+      username: e.username,
+      completionTime: e.completionTime,
+      solved: !!e.solved,
+      categoriesFound: e.categoriesFound,
+      livesRemaining: e.livesRemaining,
+      isMe: !!who && entryKey(e) === who.key,
+    });
+    const meIndex = who ? sorted.findIndex((e) => entryKey(e) === who.key) : -1;
+    noStore(res);
     res.json({
       date: challenge.date,
-      leaderboard: sortedLeaderboard.map((entry, index) => ({
-        rank: index + 1,
-        userId: entry.userId ? entry.userId.toString() : null,
-        guestId: entry.guestId || null,
-        username: entry.username,
-        completionTime: entry.completionTime,
-        solved: entry.solved,
-        categoriesFound: entry.categoriesFound,
-        livesRemaining: entry.livesRemaining
-      })),
-      stats: {
-        totalAttempts: challenge.totalAttempts,
-        totalSolves: challenge.totalSolves,
-        averageTime: Math.round(challenge.averageTime),
-        solveRate: challenge.totalAttempts > 0 
-          ? Math.round((challenge.totalSolves / challenge.totalAttempts) * 100) 
-          : 0
-      }
+      leaderboard: sorted.slice(0, limit).map(row),
+      me: meIndex >= 0 ? { ...row(sorted[meIndex], meIndex), ...rankOf(challenge, who.key) } : null,
+      stats: statsOf(challenge),
     });
   } catch (error) {
-    console.error('Error getting leaderboard:', error);
+    console.error('Error getting leaderboard:', error.message);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-// Get past challenges (for history)
+// Past challenges
 router.get('/history', async (req, res) => {
   try {
-    const limit = parseInt(req.query.limit) || 7;
-    const challenges = await DailyChallenge.find()
-      .sort({ date: -1 })
-      .limit(limit)
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 7, 1), 60);
+    const challenges = await DailyChallenge.find().sort({ date: -1 }).limit(limit)
       .select('date totalAttempts totalSolves averageTime');
-    
     res.json(challenges);
   } catch (error) {
-    console.error('Error getting challenge history:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

@@ -13,12 +13,10 @@ const ForgotPassword = () => {
     e.preventDefault();
     setError('');
     setMessage('');
-    
     if (!email) {
       setError('Please enter your email address');
       return;
     }
-    
     try {
       setLoading(true);
       const response = await axios.post('/api/auth/forgot-password', { email });
@@ -31,43 +29,35 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-container">
+    <div className="auth">
+      <section className="cr-card auth-card">
         <h1>Reset Password</h1>
-        
-        {message && <div className="auth-success">{message}</div>}
-        {error && <div className="auth-error">{error}</div>}
-        
-        <form onSubmit={handleSubmit} className="auth-form">
-          <div className="form-group">
+        {message && <p className="auth-msg success" role="status">{message}</p>}
+        {error && <p className="auth-msg error" role="alert">{error}</p>}
+
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
+          <div className="auth-field">
             <label htmlFor="email">Email</label>
             <input
               type="email"
               id="email"
+              className="cr-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
-              className="form-control"
+              autoComplete="email"
             />
           </div>
-          
-          <button 
-            type="submit" 
-            className="auth-button"
-            disabled={loading}
-          >
-            {loading ? 'Sending...' : 'Send Reset Link'}
+          <button type="submit" className="cr-btn solid auth-btn" disabled={loading}>
+            {loading ? 'Sending' : 'Send Reset Link'}
           </button>
         </form>
-        
+
         <div className="auth-links">
-          <p>
-            <Link to="/login" className="auth-link">Back to Login</Link>
-          </p>
+          <p><Link to="/login">Back to Login</Link></p>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
 
-export default ForgotPassword; 
+export default ForgotPassword;

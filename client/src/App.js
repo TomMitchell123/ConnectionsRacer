@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { GameProvider } from './contexts/GameContext';
-import PrivateRoute from './components/PrivateRoute';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -11,6 +10,7 @@ import ProfilePage from './pages/ProfilePage';
 import LeaderboardPage from './pages/LeaderboardPage';
 import DailyChallengePage from './pages/DailyChallengePage';
 import Navbar from './components/Navbar';
+import { ToastHost } from './components/Toast';
 import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
 import VerifyEmail from './components/VerifyEmail';
@@ -48,6 +48,7 @@ function App() {
         <GameProvider>
           <div className="app">
             <Navbar />
+            <ToastHost />
             <PageTracker />
             <main className="main-content">
               <Routes>

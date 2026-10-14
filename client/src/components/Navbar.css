@@ -1,202 +1,125 @@
-.navbar {
-  background-color: #2c3e50;
-  color: white;
-  padding: 0 20px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+/* Site header. Sizes are in px because the root font size is 13px. */
+.nav, .nav * { box-sizing: border-box; }
+.nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
-
-.navbar-container {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  max-width: 1200px;
+.nav-in {
+  max-width: 1040px;
   margin: 0 auto;
+  padding: 0 20px;
   height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.navbar-brand {
-  font-size: 1.5rem;
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 20px;
+  color: var(--text);
+  text-decoration: none;
   font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -.01em;
+  white-space: nowrap;
 }
+.nav-glyph { display: grid; grid-template-columns: 9px 9px; gap: 2px; flex: none; }
+.nav-glyph i { width: 9px; height: 9px; border-radius: 2px; }
+.nav-glyph i:nth-child(1) { background: var(--c1); }
+.nav-glyph i:nth-child(2) { background: var(--c2); }
+.nav-glyph i:nth-child(3) { background: var(--c3); }
+.nav-glyph i:nth-child(4) { background: var(--c4); }
 
-.navbar-brand a {
-  color: white;
-  text-decoration: none;
-}
-
-.navbar-menu {
-  display: flex;
+.nav-links { display: flex; gap: 4px; margin-right: auto; }
+.nav-link {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  display: inline-flex;
   align-items: center;
-}
-
-.navbar-item {
-  color: white;
+  font-weight: 500;
+  color: var(--text-2);
   text-decoration: none;
-  margin-left: 20px;
-  padding: 8px 12px;
-  border-radius: 4px;
-  transition: background-color 0.3s;
+  white-space: nowrap;
+}
+.nav-link:hover { color: var(--text); }
+.nav-link[aria-current="page"] {
+  color: var(--text);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 600;
 }
 
-.navbar-item:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-/* Daily Challenge Link */
-.navbar-item.daily-link {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: linear-gradient(135deg, rgba(52, 152, 219, 0.2), rgba(155, 89, 182, 0.2));
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.navbar-item.daily-link:hover {
-  background: linear-gradient(135deg, rgba(52, 152, 219, 0.3), rgba(155, 89, 182, 0.3));
-}
-
-.daily-icon {
-  font-size: 0.8rem;
-  color: #f1c40f;
-}
-
-.navbar-button {
-  background-color: transparent;
-  border: none;
-  color: white;
-  cursor: pointer;
-  font-size: 1rem;
-  margin-left: 20px;
-  padding: 8px 12px;
-  border-radius: 4px;
-  transition: background-color 0.3s;
-}
-
-.navbar-button:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-.logout-button {
-  background-color: #e74c3c;
-  color: white;
-}
-
-.logout-button:hover {
-  background-color: #c0392b;
-}
-
-/* Dark mode toggle button */
-.theme-toggle {
-  background-color: transparent;
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 4px;
-  padding: 8px 12px;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  margin-right: 10px;
-}
-
-.theme-toggle:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-@media (max-width: 768px) {
-  .navbar-container {
-    flex-direction: row;
-    flex-wrap: wrap;
-    height: auto;
-    padding: 10px 0;
-    gap: 8px;
-  }
-  
-  .navbar-brand {
-    font-size: 1.2rem;
-  }
-  
-  .navbar-menu {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 5px;
-  }
-  
-  .navbar-item, .navbar-button {
-    margin: 0;
-    padding: 6px 10px;
-    font-size: 0.85rem;
-  }
-  
-  .navbar-item.daily-link {
-    gap: 4px;
-  }
-  
-  .daily-icon {
-    font-size: 0.7rem;
-  }
-  
-  .logout-button {
-    padding: 6px 10px;
-    font-size: 0.85rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .navbar {
-    padding: 0 10px;
-  }
-  
-  .navbar-container {
-    padding: 8px 0;
-    gap: 6px;
-  }
-  
-  .navbar-brand {
-    font-size: 1.1rem;
-  }
-  
-  .navbar-menu {
-    gap: 4px;
-  }
-  
-  .navbar-item, .navbar-button {
-    padding: 5px 8px;
-    font-size: 0.8rem;
-  }
-  
-  .theme-toggle-fixed {
-    width: 40px;
-    height: 40px;
-    font-size: 1.2rem;
-    bottom: 15px;
-    right: 15px;
-  }
-}
-
-/* Add these styles for the fixed dark mode toggle button */
-.theme-toggle-fixed {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  width: 50px;
-  height: 50px;
+.nav-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
   border-radius: 50%;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  box-shadow: 0 2px 10px var(--shadow-color);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 1.5rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+  padding: 0;
   cursor: pointer;
-  z-index: 1000;
-  transition: all 0.3s ease;
 }
+.nav-icon:hover { color: var(--text); }
 
-.theme-toggle-fixed:hover {
-  transform: scale(1.1);
-  box-shadow: 0 4px 15px var(--shadow-color);
+.nav-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  min-width: 0;
+  padding: 0 12px 0 4px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
 }
+.nav-user b { font-weight: 600; font-size: 14px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-rating { font-size: 13px; color: var(--text-3); }
+a.nav-user:hover { border-color: var(--text-3); }
 
-/* You can remove or comment out the old theme-toggle styles if you want */ 
+.nav-auth { display: flex; }
+.nav-auth:empty { display: none; }
+
+.nav a:focus-visible, .nav button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* Phones: brand, theme and account on the first row; links and Login or Logout on the second. */
+@media (max-width: 640px) {
+  .nav-in {
+    height: auto;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "brand icon auth"
+      "links links links";
+    column-gap: 8px;
+  }
+  .nav-in.has-chip {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "brand icon user"
+      "links links auth";
+  }
+  .nav-brand { grid-area: brand; height: 56px; margin-right: 0; font-size: 17px; min-width: 0; }
+  .nav-brand span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .nav-icon { grid-area: icon; }
+  .nav-user { grid-area: user; justify-self: end; }
+  .nav-user b { max-width: 112px; }
+  .nav-rating { display: none; }
+  .nav-auth { grid-area: auth; justify-self: end; }
+  .nav-links { grid-area: links; height: 48px; align-items: center; margin: 0; }
+}

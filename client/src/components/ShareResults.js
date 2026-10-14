@@ -1,201 +1,62 @@
-import React, { useState } from 'react';
-import './ShareResults.css';
+// Shared helpers for the board, race and results views.
+import { toast } from './Toast';
 
-// Category colors matching the game
-const CATEGORY_EMOJIS = {
-  0: '🟨', // Yellow - easiest
-  1: '🟩', // Green
-  2: '🟦', // Blue
-  3: '🟪', // Purple - hardest
+// Category colors by difficulty level (0 yellow, 1 green, 2 blue, 3 purple).
+export const CAT = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
+const SHARE_SQUARES = ['\u{1F7E8}', '\u{1F7E9}', '\u{1F7E6}', '\u{1F7EA}'];
+
+// Seconds -> m:ss
+export const fmtTime = (seconds) => {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return '-';
+  const t = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-const ShareResults = ({ 
-  solved, 
-  categoriesFound, 
-  time, 
-  submissions,
-  rank,
-  totalPlayers,
-  date,
-  puzzle
-}) => {
-  const [copied, setCopied] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
+export const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
 
-  const formatTime = (seconds) => {
-    if (!seconds) return '--:--';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
+// Stable color for a name (used where there is no seat order, e.g. the daily leaderboard).
+export const colorFor = (name) => {
+  let h = 0;
+  for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return CAT[h % 4];
+};
 
-  const generateShareText = () => {
-    const buildWordToCategoryIndex = () => {
-      if (!puzzle?.words?.length || !puzzle?.connections?.length) return null;
-      const map = new Map();
-      for (let i = 0; i < puzzle.connections.length; i++) {
-        for (const wordIdx of puzzle.connections[i]) {
-          const w = puzzle.words[wordIdx];
-          if (typeof w === 'string') map.set(w, i);
-        }
-      }
-      return map;
-    };
+export function Avatar({ name, color }) {
+  return <span className="cr-av" style={{ background: color }} aria-hidden="true">{initial(name)}</span>;
+}
 
-    const wordToCategoryIndex = buildWordToCategoryIndex();
-
-    // Connections-style grid: each submission is a row of 4 squares.
-    // Each square color reflects the *true category* of that word (so near-misses show mixed colors).
-    const squaresGrid = (() => {
-      if (!submissions?.length) return '';
-
-      // Fallback to old behavior if we can't map words -> categories
-      if (!wordToCategoryIndex) {
-        return submissions
-          .map((s) => (s.result === 'correct' ? (CATEGORY_EMOJIS[s.categoryIndex] || '🟩') : '🟥'))
-          .join('');
-      }
-
-      return submissions
-        .map((s) => {
-          const row = (s.words || []).slice(0, 4).map((w) => {
-            const idx = wordToCategoryIndex.get(w);
-            return CATEGORY_EMOJIS[idx] || '⬛';
-          });
-          return row.join('');
-        })
-        .join('\n');
-    })();
-    
-    const dateStr = date ? new Date(date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
-    
-    let text = `Connections Racer ${dateStr}\n`;
-    text += `${categoriesFound}/4 categories`;
-    if (solved && time) {
-      text += ` in ${formatTime(time)}`;
-    }
-    if (squaresGrid) {
-      text += `\n${squaresGrid}`;
-    }
-    
-    text += `\n\nPlay at connectionsracer.com`;
-    
-    return text;
-  };
-
-  const generateTwitterText = () => {
-    return encodeURIComponent(generateShareText());
-  };
-
-  const generateRedditTitle = () => {
-    const result = solved ? `Solved in ${formatTime(time)}` : `${categoriesFound}/4 categories`;
-    return encodeURIComponent(`Connections Racer Daily - ${result}`);
-  };
-
-  const generateRedditText = () => {
-    return encodeURIComponent(generateShareText());
-  };
-
-  const handleCopy = async () => {
-    const text = generateShareText();
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      const textArea = document.createElement('textarea');
-      textArea.value = text;
-      document.body.appendChild(textArea);
-      textArea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textArea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const handleNativeShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Connections Racer',
-          text: generateShareText(),
-          url: 'https://connectionsracer.com'
-        });
-      } catch (err) {
-        handleCopy();
-      }
-    } else {
-      handleCopy();
-    }
-  };
-
-  const handleTwitterShare = () => {
-    const url = `https://twitter.com/intent/tweet?text=${generateTwitterText()}`;
-    window.open(url, '_blank', 'width=550,height=420');
-  };
-
-  const handleRedditShare = () => {
-    const url = `https://www.reddit.com/submit?title=${generateRedditTitle()}&text=${generateRedditText()}`;
-    window.open(url, '_blank');
-  };
-
-  const handleLinkCopy = async () => {
-    try {
-      await navigator.clipboard.writeText('https://connectionsracer.com/daily');
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 2000);
-    } catch (err) {
-      // Fallback
-    }
-  };
-
+export function Dots({ left, small = false }) {
   return (
-    <div className="share-results">
-      <h3>Share Results</h3>
-      
-      <div className="share-preview">
-        <pre>{generateShareText()}</pre>
-      </div>
-      
-      <div className="share-buttons">
-        <button className="share-btn copy-btn" onClick={handleCopy}>
-          {copied ? 'Copied!' : 'Copy'}
-        </button>
-        
-        {navigator.share && (
-          <button className="share-btn native-btn" onClick={handleNativeShare}>
-            Share
-          </button>
-        )}
-        
-        <button className="share-btn twitter-btn" onClick={handleTwitterShare}>
-          𝕏
-        </button>
-        
-        <button className="share-btn reddit-btn" onClick={handleRedditShare}>
-          <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor">
-            <path d="M10 0a10 10 0 1 0 10 10A10 10 0 0 0 10 0zm5.9 11.3a1.7 1.7 0 0 1-.8 1.4 4.4 4.4 0 0 1-1.5 1 8.5 8.5 0 0 1-2 .5 14.5 14.5 0 0 1-3.2 0 8.5 8.5 0 0 1-2-.5 4.4 4.4 0 0 1-1.5-1 1.7 1.7 0 0 1-.8-1.4 1.6 1.6 0 0 1 .6-1.3 1.8 1.8 0 0 1-.2-.8 1.7 1.7 0 0 1 1.7-1.7 1.8 1.8 0 0 1 1.1.4 7.9 7.9 0 0 1 4.6 0 1.8 1.8 0 0 1 1.1-.4 1.7 1.7 0 0 1 1.7 1.7 1.8 1.8 0 0 1-.2.8 1.6 1.6 0 0 1 .6 1.3zM7.5 10.5a1 1 0 1 0 1 1 1 1 0 0 0-1-1zm5 0a1 1 0 1 0 1 1 1 1 0 0 0-1-1zm-4.2 3.3a.3.3 0 0 0 .4 0 3.3 3.3 0 0 0 2.6 0 .3.3 0 0 0 .4 0 .3.3 0 0 0 0-.4 3.9 3.9 0 0 1-3.4 0 .3.3 0 0 0 0 .4z"/>
-          </svg>
-        </button>
-      </div>
-      
-      <div className="challenge-link">
-        <p>Challenge a friend:</p>
-        <div className="link-box">
-          <input 
-            type="text" 
-            value="connectionsracer.com/daily" 
-            readOnly 
-            onClick={(e) => e.target.select()}
-          />
-          <button onClick={handleLinkCopy}>
-            {linkCopied ? 'Copied!' : 'Copy'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <span className={`cr-dots${small ? ' sm' : ''}`} role="img" aria-label={`${left} mistakes remaining`}>
+      {[0, 1, 2, 3].map((i) => <i key={i} className={i < left ? '' : 'used'} />)}
+    </span>
   );
-};
+}
 
-export default ShareResults;
+// Four cells, filled in the order groups were found, each in its category color.
+export function Progress({ levels = [] }) {
+  return (
+    <span className="cr-prog" role="img" aria-label={`${levels.length} of 4 groups found`}>
+      {[0, 1, 2, 3].map((i) => (
+        <i key={i} style={levels[i] != null ? { background: CAT[levels[i]] } : undefined} />
+      ))}
+    </span>
+  );
+}
+
+export const buildShareText = ({ title, subtitle, solved, time, history }) => [
+  title,
+  subtitle,
+  solved ? `Solved in ${fmtTime(time)}` : 'Out of lives',
+  ...history.map((row) => row.map((lvl) => (lvl == null ? '\u2B1C' : SHARE_SQUARES[lvl])).join('')),
+  'Play at connectionsracer.com',
+].filter(Boolean).join('\n');
+
+export async function copyText(text, okMessage) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(okMessage);
+  } catch (_) {
+    toast('Copy failed', { error: true });
+  }
+}
