@@ -7,8 +7,9 @@ const auth = require('../middleware/auth');
 router.get('/profile/:username', auth, async (req, res) => {
   console.log(`Received request for profile: ${req.params.username}`);
   try {
-    const user = await User.findOne({ username: req.params.username })
-      .select('-password')
+    // Public profile: never expose email, Google id or reset/verification tokens.
+    const user = await User.findOne({ username: String(req.params.username) })
+      .select('-password -email -googleId -resetPasswordToken -resetPasswordExpires -verificationToken -verificationTokenUsed')
       .lean();
     
     console.log(`User found: ${user ? 'Yes' : 'No'}`);

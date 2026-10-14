@@ -297,7 +297,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 // @access  Private
 router.get('/user', auth, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('-password');
+    const user = await User.findById(req.user.id).select('-password -resetPasswordToken -resetPasswordExpires -verificationToken');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }

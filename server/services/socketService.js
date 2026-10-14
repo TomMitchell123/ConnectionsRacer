@@ -1550,175 +1550,10 @@ module.exports = (io) => {
     });
 
     // Add this new handler for game completion
-    socket.on('game_completed', async ({ roomId }) => {
-      console.log(`[DEBUG] GAME_COMPLETED: Event received for room: ${roomId}`);
-      try {
-        // Find the game with populated player data
-        const game = await Game.findOne({ roomId }).populate('players.userId');
-        
-        if (!game) {
-          console.error(`[ERROR] Game not found for room: ${roomId}`);
-          return;
-        }
-        
-        console.log(`[DEBUG] GAME_COMPLETED: Game found with ${game.players.length} players`);
-        
-        // Log each player's submissions
-        game.players.forEach(player => {
-          console.log(`[DEBUG] GAME_COMPLETED: Player ${player.userId} submissions:`, 
-            player.submissions ? 
-              `${player.submissions.length} submissions` : 
-              'No submissions array');
-          
-          if (player.submissions && player.submissions.length > 0) {
-            console.log(`[DEBUG] GAME_COMPLETED: First submission:`, player.submissions[0]);
-          }
-        });
-        
-        // Mark game as completed
-        game.status = 'completed';
-        game.completedAt = new Date();
-        game.isRated = true; // Force this to true for testing
-        await game.save();
-        
-        // Calculate rating changes if this is a rated game
-        let ratingChanges = [];
-        if (game.isRated) {
-          console.log(`[DEBUG] This is a rated game. Calculating rating changes for room ${roomId}`);
-          try {
-            ratingChanges = await ratingService.applyRatingChanges(game);
-            console.log(`[DEBUG] Rating changes calculated:`, JSON.stringify(ratingChanges));
-          } catch (error) {
-            console.error(`[ERROR] Failed to calculate rating changes:`, error);
-          }
-        } else {
-          console.log(`[DEBUG] Game ${roomId} is not rated, skipping rating calculation`);
-        }
-        
-        // Process stats for each player
-        for (const player of game.players) {
-          // Skip guest players for stats
-          if (player.guestId && !player.userId) {
-            continue;
-          }
-          
-          const userId = player.userId;
-          if (!userId) continue;
-          
-          // Get player ID as string
-          const playerId = typeof userId === 'object' ? userId._id.toString() : userId.toString();
-          
-          // Find rating change for this player
-          let ratingChange = 0;
-          if (game.isRated) {
-            const playerRatingChange = ratingChanges.find(rc => rc.userId === playerId);
-            if (playerRatingChange) {
-              ratingChange = playerRatingChange.change;
-              console.log(`[DEBUG] Player ${player.username} rating change: ${ratingChange}`);
-            } else {
-              console.log(`[DEBUG] No rating change found for player ${player.username}`);
-            }
-          }
-          
-          // IMPORTANT: This is the key fix - determine if player is a winner
-          const categoriesFound = player.completedCategories?.length || 0;
-          const totalCategories = game.puzzle?.categories?.length || 4;
-          
-          // A player wins if they found ALL categories
-          const isWinner = categoriesFound >= totalCategories;
-          
-          // Create game history entry with proper solved/failed status and rating change
-          const gameHistoryEntry = {
-            roomId: game.roomId,
-            date: new Date(),
-            result: isWinner ? 'solved' : 'failed',
-            score: player.score || 0,
-            completedCategories: categoriesFound,
-            totalCategories: totalCategories,
-            ratingChange: ratingChange,
-            timeTaken: player.finishTime && player.startTime ? 
-              (new Date(player.finishTime) - new Date(player.startTime)) / 1000 : null,
-            submissions: player.submissions ? player.submissions.map(sub => {
-              // Calculate elapsed time since game start
-              let elapsedSeconds = null;
-              if (game.startedAt && sub.time) {
-                const gameStartTime = new Date(game.startedAt);
-                const submissionTime = new Date(sub.time);
-                elapsedSeconds = (submissionTime - gameStartTime) / 1000;
-              }
-              
-              return {
-                words: sub.words,
-                time: sub.time,
-                elapsedSeconds: elapsedSeconds,
-                formattedTime: elapsedSeconds ? formatTime(elapsedSeconds) : "--:--",
-                result: sub.result,
-                categoryName: sub.categoryName,
-                oneAway: sub.oneAway || false
-              };
-            }) : []
-          };
-          
-          console.log(`[DEBUG] Adding game history entry for ${player.username}:`, gameHistoryEntry);
-          
-          // Update user in database with game history and rating change
-          await User.findByIdAndUpdate(
-            playerId,
-            { 
-              $inc: { 
-                gamesPlayed: 1,
-                wins: isWinner ? 1 : 0
-              },
-              $push: {
-                gameHistory: {
-                  $each: [gameHistoryEntry],
-                  $position: 0
-                }
-              }
-            },
-            { new: true }
-          );
-        }
-        
-        // Notify all players that the game is completed
-        io.to(roomId).emit('game_completed', {
-          roomId,
-          isRated: game.isRated,
-          players: game.players.map(p => {
-            // Find rating change for this player
-            let ratingChange = 0;
-            if (game.isRated && p.userId) {
-              const playerId = typeof p.userId === 'object' ? p.userId._id.toString() : p.userId.toString();
-              const playerRatingChange = ratingChanges.find(rc => rc.userId === playerId);
-              if (playerRatingChange) {
-                ratingChange = playerRatingChange.change;
-              }
-            }
-            
-            // Calculate time taken
-            let timeTaken = null;
-            if (p.finishTime && p.startTime) {
-              timeTaken = (new Date(p.finishTime) - new Date(p.startTime)) / 1000;
-            }
-            
-            return {
-              userId: p.userId,
-              guestId: p.guestId,
-              username: p.username || `Guest_${p.guestId?.substring(0, 6)}`,
-              isGuest: !p.userId,
-              completedCategories: p.completedCategories || [],
-              lives: p.lives,
-              timeTaken: timeTaken,
-              submissions: p.submissions || []
-            };
-          })
-        });
-        
-        console.log(`[DEBUG] GAME_COMPLETED: Game completion handling finished for room ${roomId}`);
-      } catch (error) {
-        console.error('Error in game_completed handler:', error);
-      }
-    });
+    // Game completion (ratings, stats, history) is decided by the server in
+    // handleGameCompletion. Clients must not be able to trigger it, so a
+    // client-sent game_completed is ignored.
+    socket.on('game_completed', () => {});
 
     // In the start_countdown handler
     socket.on('start_countdown', async ({ roomId }) => {
@@ -1768,6 +1603,13 @@ module.exports = (io) => {
   // Add this function to handle game completion
   const handleGameCompletion = async (roomId) => {
     try {
+      // Process each game's ratings and stats exactly once.
+      const claimed = await Game.findOneAndUpdate(
+        { roomId: String(roomId), statsProcessed: { $ne: true } },
+        { $set: { statsProcessed: true } }
+      );
+      if (!claimed) return;
+
       console.log(`[DEBUG] HANDLE_COMPLETION: Starting for room ${roomId}`);
       
       // Find the game
