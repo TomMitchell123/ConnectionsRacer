@@ -20,12 +20,23 @@ const dailyChallengeRoutes = require('./routes/dailyChallenge');
 // Import socket service
 const socketService = require('./services/socketService');
 
+// Sites allowed to call the API. CLIENT_URL stays first so local dev keeps working;
+// both the new and old domains are allowed so the move to connectionsracer.com
+// does not depend on when CLIENT_URL is changed.
+const allowedOrigins = [
+  process.env.CLIENT_URL || 'http://localhost:3000',
+  'https://connectionsracer.com',
+  'https://www.connectionsracer.com',
+  'https://connectionracer.com',
+  'https://www.connectionracer.com'
+];
+
 // Initialize Express app
 const app = express();
 const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: allowedOrigins,
     methods: ['GET', 'POST'],
     credentials: true
   },
@@ -34,7 +45,7 @@ const io = socketIo(server, {
 
 // Middleware
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  origin: allowedOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-auth-token']

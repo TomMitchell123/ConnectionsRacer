@@ -78,7 +78,7 @@ const ShareResults = ({
       text += `\n${squaresGrid}`;
     }
     
-    text += `\n\nPlay at connectionracer.com`;
+    text += `\n\nPlay at connectionsracer.com`;
     
     return text;
   };
@@ -120,7 +120,7 @@ const ShareResults = ({
         await navigator.share({
           title: 'Connections Racer',
           text: generateShareText(),
-          url: 'https://connectionracer.com'
+          url: 'https://connectionsracer.com'
         });
       } catch (err) {
         handleCopy();
@@ -142,7 +142,7 @@ const ShareResults = ({
 
   const handleLinkCopy = async () => {
     try {
-      await navigator.clipboard.writeText('https://www.connectionracer.com/daily');
+      await navigator.clipboard.writeText('https://connectionsracer.com/daily');
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2000);
     } catch (err) {
@@ -185,7 +185,7 @@ const ShareResults = ({
         <div className="link-box">
           <input 
             type="text" 
-            value="www.connectionracer.com/daily" 
+            value="connectionsracer.com/daily" 
             readOnly 
             onClick={(e) => e.target.select()}
           />
