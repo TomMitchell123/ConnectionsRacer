@@ -24,9 +24,12 @@ function PageTracker() {
   const location = useLocation();
   
   useEffect(() => {
-    const page = location.pathname + location.search;
-    window.gtag('config', 'G-SCT2GW62MD', {
+    // Never send query strings or token paths to analytics: the Google login
+    // redirect carries the session token in ?token=.
+    const page = location.pathname.replace(/^\/(reset-password|verify-email)\/[^/]+/, '/$1/:token');
+    window.gtag('event', 'page_view', {
       page_path: page,
+      page_location: window.location.origin + page,
     });
   }, [location]);
   

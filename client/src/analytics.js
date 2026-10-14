@@ -2,7 +2,7 @@ import ReactGA from 'react-ga4';
 
 // Initialize Google Analytics
 export const initGA = () => {
-  ReactGA.initialize('G-SCT2GW62MD');
+  ReactGA.initialize('G-SCT2GW62MD', { gtagOptions: { send_page_view: false } });
 };
 
 // Track page views
