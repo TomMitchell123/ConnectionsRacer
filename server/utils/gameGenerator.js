@@ -1,189 +1,67 @@
-// Sample data for generating connections games
-const sampleGroups = [
-  {
-    category: "Animals",
-    words: ["LION", "TIGER", "BEAR", "WOLF"],
-    difficulty: "easy"
-  },
-  {
-    category: "Fruits",
-    words: ["APPLE", "BANANA", "ORANGE", "GRAPE"],
-    difficulty: "easy"
-  },
-  {
-    category: "Countries",
-    words: ["FRANCE", "SPAIN", "ITALY", "GERMANY"],
-    difficulty: "medium"
-  },
-  {
-    category: "Sports",
-    words: ["SOCCER", "TENNIS", "GOLF", "HOCKEY"],
-    difficulty: "medium"
-  },
-  {
-    category: "Colors",
-    words: ["RED", "BLUE", "GREEN", "YELLOW"],
-    difficulty: "easy"
-  },
-  {
-    category: "Planets",
-    words: ["MARS", "VENUS", "EARTH", "JUPITER"],
-    difficulty: "medium"
-  },
-  {
-    category: "Elements",
-    words: ["GOLD", "SILVER", "COPPER", "IRON"],
-    difficulty: "hard"
-  },
-  {
-    category: "Instruments",
-    words: ["PIANO", "GUITAR", "VIOLIN", "DRUMS"],
-    difficulty: "medium"
-  }
-];
-
-// Import the connections data from your JSON file
+// Puzzle generation and guess validation.
+//
+// A puzzle is stored server side as
+//   { words: string[16], categories: string[4], connections: number[4][4], levels: number[4] }
+// connections[i] holds indices into words[] for categories[i]; levels[i] is the NYT difficulty
+// (0 yellow, 1 green, 2 blue, 3 purple). Only `words` is ever sent to clients before a group is solved.
 const fs = require('fs');
 const path = require('path');
 
-// Keep track of recently used puzzles (adjust size as needed)
-const RECENTLY_USED_SIZE = 20;
-let recentlyUsedPuzzles = [];
+const sampleGroups = [
+  { category: 'Animals', words: ['LION', 'TIGER', 'BEAR', 'WOLF'] },
+  { category: 'Fruits', words: ['APPLE', 'BANANA', 'ORANGE', 'GRAPE'] },
+  { category: 'Countries', words: ['FRANCE', 'SPAIN', 'ITALY', 'GERMANY'] },
+  { category: 'Sports', words: ['SOCCER', 'TENNIS', 'GOLF', 'HOCKEY'] },
+  { category: 'Colors', words: ['RED', 'BLUE', 'GREEN', 'YELLOW'] },
+  { category: 'Planets', words: ['MARS', 'VENUS', 'EARTH', 'JUPITER'] },
+  { category: 'Elements', words: ['GOLD', 'SILVER', 'COPPER', 'IRON'] },
+  { category: 'Instruments', words: ['PIANO', 'GUITAR', 'VIOLIN', 'DRUMS'] },
+];
 
-// Try to load recently used puzzles from a file
+const RECENTLY_USED_SIZE = 20;
+const recentlyUsedPath = path.join(__dirname, 'recentlyUsed.json');
+let recentlyUsedPuzzles = [];
 try {
-  const recentlyUsedPath = path.join(__dirname, 'recentlyUsed.json');
   if (fs.existsSync(recentlyUsedPath)) {
-    recentlyUsedPuzzles = JSON.parse(fs.readFileSync(recentlyUsedPath, 'utf8'));
+    const raw = fs.readFileSync(recentlyUsedPath, 'utf8').trim();
+    if (raw) recentlyUsedPuzzles = JSON.parse(raw);
   }
 } catch (error) {
-  console.error('Error loading recently used puzzles:', error);
+  console.error('Error loading recently used puzzles:', error.message);
 }
 
-// Function to save recently used puzzles
 const saveRecentlyUsed = () => {
   try {
-    const recentlyUsedPath = path.join(__dirname, 'recentlyUsed.json');
     fs.writeFileSync(recentlyUsedPath, JSON.stringify(recentlyUsedPuzzles), 'utf8');
   } catch (error) {
-    console.error('Error saving recently used puzzles:', error);
+    console.error('Error saving recently used puzzles:', error.message);
   }
 };
 
-// Function to load connections data from JSON file
+let connectionsCache = null;
 const loadConnectionsData = () => {
-  try {
-    // Try multiple possible paths
-    const possiblePaths = [
-      path.join(__dirname, '../../client/connections.json'),
-      path.join(__dirname, '../../../client/connections.json'),
-      '/Users/tommitchell/Desktop/Connect Racer/client/connections.json' // Absolute path
-    ];
-    
-    let rawData = null;
-    let usedPath = null;
-    
-    for (const dataPath of possiblePaths) {
-      console.log('Trying path:', dataPath);
-      if (fs.existsSync(dataPath)) {
-        console.log('File found at:', dataPath);
-        rawData = fs.readFileSync(dataPath, 'utf8');
-        usedPath = dataPath;
-        break;
+  if (connectionsCache) return connectionsCache;
+  const candidates = [
+    path.join(__dirname, '../../client/connections.json'),
+    path.join(__dirname, '../connections.json'),
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) {
+        const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+        if (Array.isArray(data) && data.length) {
+          connectionsCache = data;
+          return data;
+        }
       }
+    } catch (error) {
+      console.error('Error loading connections data from', p, error.message);
     }
-    
-    if (!rawData) {
-      console.error('Could not find connections.json in any of the tried paths');
-      return [];
-    }
-    
-    console.log('Successfully loaded connections data from:', usedPath);
-    return JSON.parse(rawData);
-  } catch (error) {
-    console.error('Error loading connections data:', error);
-    return [];
   }
+  console.error('Could not find connections.json');
+  return [];
 };
 
-// Add this helper function to check if two arrays contain the same elements (regardless of order)
-const arraysHaveSameElements = (arr1, arr2) => {
-  if (arr1.length !== arr2.length) return false;
-  const sortedArr1 = [...arr1].sort();
-  const sortedArr2 = [...arr2].sort();
-  return sortedArr1.every((val, idx) => val === sortedArr2[idx]);
-};
-
-// Improved generateConnectionsGame function
-const generateConnectionsGame = () => {
-  // Load connections data
-  const connectionsData = loadConnectionsData();
-  
-  if (!connectionsData || connectionsData.length === 0) {
-    console.error('No connections data available, using fallback');
-    return generateFallbackGame();
-  }
-  
-  // Filter out recently used puzzles if we have enough options
-  let availablePuzzles = connectionsData;
-  if (recentlyUsedPuzzles.length > 0 && connectionsData.length > RECENTLY_USED_SIZE * 1.5) {
-    availablePuzzles = connectionsData.filter(puzzle => 
-      !recentlyUsedPuzzles.includes(puzzle.id)
-    );
-    
-    // If we've filtered too aggressively and have few options, use all puzzles
-    if (availablePuzzles.length < 5) {
-      console.log('Too few puzzles after filtering, using all puzzles');
-      availablePuzzles = connectionsData;
-    }
-  }
-  
-  // Select a random puzzle from the available options using a more robust method
-  const randomIndex = Math.floor(Math.random() * availablePuzzles.length);
-  const selectedPuzzle = availablePuzzles[randomIndex];
-  
-  // Add to recently used and maintain max size
-  if (!recentlyUsedPuzzles.includes(selectedPuzzle.id)) {
-    recentlyUsedPuzzles.unshift(selectedPuzzle.id);
-    if (recentlyUsedPuzzles.length > RECENTLY_USED_SIZE) {
-      recentlyUsedPuzzles = recentlyUsedPuzzles.slice(0, RECENTLY_USED_SIZE);
-    }
-    
-    // Save the updated recently used list
-    saveRecentlyUsed();
-  }
-  
-  // Log which puzzle was selected
-  console.log(`Generated puzzle ID: ${selectedPuzzle.id} from date: ${selectedPuzzle.date}`);
-  console.log(`Recently used puzzles count: ${recentlyUsedPuzzles.length}`);
-  
-  // Extract categories and word groups
-  const categories = selectedPuzzle.answers.map(group => group.group);
-  
-  // Create groups array with all words
-  const groups = selectedPuzzle.answers.map(group => group.members);
-  
-  // Flatten all words and shuffle them using Fisher-Yates algorithm for better randomness
-  const allWords = groups.flat();
-  const shuffledWords = fisherYatesShuffle([...allWords]);
-  
-  // Create connections array (indices of words in each category)
-  const connections = [];
-  
-  for (let i = 0; i < groups.length; i++) {
-    const groupWords = groups[i];
-    const groupIndices = groupWords.map(word => shuffledWords.indexOf(word));
-    connections.push(groupIndices);
-  }
-  
-  return {
-    categories,
-    connections,
-    words: shuffledWords
-  };
-};
-
-// Fisher-Yates shuffle algorithm - more reliable than sort with random comparator
 function fisherYatesShuffle(array) {
   const shuffled = [...array];
   for (let i = shuffled.length - 1; i > 0; i--) {
@@ -193,91 +71,81 @@ function fisherYatesShuffle(array) {
   return shuffled;
 }
 
-// Fallback function in case the JSON data can't be loaded
-const generateFallbackGame = () => {
-  // Your existing sample groups logic here
-  const shuffledGroups = [...sampleGroups].sort(() => 0.5 - Math.random());
-  const selectedGroups = shuffledGroups.slice(0, 4);
-  
-  // Extract categories
-  const categories = selectedGroups.map(group => group.category);
-  
-  // Flatten all words and shuffle them
-  const allWords = selectedGroups.flatMap(group => group.words);
-  const shuffledWords = [...allWords].sort(() => 0.5 - Math.random());
-  
-  // Create connections array
-  const connections = [];
-  
-  for (let i = 0; i < selectedGroups.length; i++) {
-    const groupWords = selectedGroups[i].words;
-    const groupIndices = groupWords.map(word => shuffledWords.indexOf(word));
-    connections.push(groupIndices);
-  }
-  
-  console.log('Generated fallback puzzle');
-  
+const buildPuzzle = (groups) => {
+  // groups: [{ name, words, level }]
+  const sorted = [...groups].sort((a, b) => a.level - b.level);
+  const words = fisherYatesShuffle(sorted.flatMap((g) => g.words.map((w) => String(w).toUpperCase())));
   return {
-    categories,
-    connections,
-    words: shuffledWords
+    words,
+    categories: sorted.map((g) => g.name),
+    connections: sorted.map((g) => g.words.map((w) => words.indexOf(String(w).toUpperCase()))),
+    levels: sorted.map((g) => g.level),
   };
 };
 
-// Modify the validateConnection function to work with actual words instead of indices
-const validateConnection = (submittedWords, puzzle) => {
-  console.log('Validating connection:', submittedWords);
-  console.log('Puzzle words:', puzzle.words);
-  
-  // Get the indices of the submitted words in the puzzle's word array
-  const submittedIndices = submittedWords.map(word => puzzle.words.indexOf(word));
-  
-  // Make sure all words were found in the puzzle
-  if (submittedIndices.includes(-1)) {
-    console.log('One or more words not found in puzzle:', 
-      submittedWords.filter((_, i) => submittedIndices[i] === -1));
-    return { valid: false, message: "One or more words not found in puzzle" };
+const generateFallbackGame = () => {
+  const selected = fisherYatesShuffle(sampleGroups).slice(0, 4);
+  return buildPuzzle(selected.map((g, i) => ({ name: g.category, words: g.words, level: i })));
+};
+
+const generateConnectionsGame = () => {
+  const data = loadConnectionsData();
+  if (!data.length) return generateFallbackGame();
+
+  let available = data;
+  if (recentlyUsedPuzzles.length && data.length > RECENTLY_USED_SIZE * 1.5) {
+    available = data.filter((p) => !recentlyUsedPuzzles.includes(p.id));
+    if (available.length < 5) available = data;
   }
-  
-  // Check if these indices form a valid connection (in any order)
+  const selected = available[Math.floor(Math.random() * available.length)];
+  if (!recentlyUsedPuzzles.includes(selected.id)) {
+    recentlyUsedPuzzles = [selected.id, ...recentlyUsedPuzzles].slice(0, RECENTLY_USED_SIZE);
+    saveRecentlyUsed();
+  }
+  return buildPuzzle(selected.answers.map((a, i) => ({
+    name: a.group,
+    words: a.members,
+    level: typeof a.level === 'number' ? a.level : i,
+  })));
+};
+
+const levelOf = (puzzle, categoryIndex) => {
+  const levels = puzzle.levels && puzzle.levels.length === puzzle.categories.length ? puzzle.levels : null;
+  return levels ? levels[categoryIndex] : categoryIndex;
+};
+
+// Words of category i, in canonical order.
+const groupWords = (puzzle, categoryIndex) =>
+  (puzzle.connections[categoryIndex] || []).map((idx) => puzzle.words[idx]);
+
+// Category index of one word, or -1.
+const categoryOfWord = (puzzle, word) => {
+  const idx = puzzle.words.indexOf(word);
+  if (idx === -1) return -1;
+  return puzzle.connections.findIndex((c) => c.includes(idx));
+};
+
+// Check four submitted words against the puzzle. Pure, no logging.
+// Returns { valid: true, categoryIndex, words } or { valid: false, oneAway, unknownWords? }.
+const validateConnection = (submittedWords, puzzle) => {
+  const indices = submittedWords.map((w) => puzzle.words.indexOf(w));
+  if (indices.includes(-1)) return { valid: false, oneAway: false, unknownWords: true };
   for (let i = 0; i < puzzle.connections.length; i++) {
     const connection = puzzle.connections[i];
-    
-    // Check if the submitted indices match this connection (regardless of order)
-    const allWordsInConnection = submittedIndices.every(index => connection.includes(index));
-    const correctCount = submittedIndices.length === connection.length;
-    
-    if (allWordsInConnection && correctCount) {
-      console.log('Valid connection found for category:', puzzle.categories[i]);
-      return { 
-        valid: true, 
-        categoryIndex: i,
-        // Return the actual words in the connection based on the puzzle's word array
-        words: connection.map(index => puzzle.words[index])
-      };
-    }
-    
-    // Check if this is a "one away" scenario (3 out of 4 correct)
-    if (submittedIndices.length === 4 && connection.length === 4) {
-      // Count how many of the submitted indices are in this connection
-      const matchCount = submittedIndices.filter(index => connection.includes(index)).length;
-      if (matchCount === 3) {
-        console.log('One away from category:', puzzle.categories[i]);
-        return { 
-          valid: false, 
-          oneAway: true,
-          categoryIndex: i,
-          message: "one away!"
-        };
-      }
+    const matches = indices.filter((idx) => connection.includes(idx)).length;
+    if (matches === 4 && indices.length === 4) {
+      return { valid: true, categoryIndex: i, words: groupWords(puzzle, i) };
     }
   }
-  
-  console.log('Not a valid connection');
-  return { valid: false, message: "Not a valid connection" };
+  const oneAway = puzzle.connections.some((c) => indices.filter((idx) => c.includes(idx)).length === 3);
+  return { valid: false, oneAway };
 };
 
 module.exports = {
   generateConnectionsGame,
-  validateConnection
-}; 
+  validateConnection,
+  groupWords,
+  categoryOfWord,
+  levelOf,
+  fisherYatesShuffle,
+};
