@@ -19,10 +19,13 @@ const { runExclusive } = require('../utils/serialQueue');
 const { generateConnectionsGame, validateConnection, groupWords, categoryOfWord, levelOf } = require('../utils/gameGenerator');
 const { guestName, validGuestId, cleanRoomId, cleanWords, sameSet } = require('../utils/identity');
 
-const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// Four letters (no I or O), matching the Home page copy. 331,776 codes; every code is checked
+// against existing rooms before use, and finished rooms are deleted after two hours.
+const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const ROOM_CODE_LENGTH = 4;
 const generateRoomId = () => {
   let id = '';
-  for (let i = 0; i < 6; i++) id += ROOM_ALPHABET[crypto.randomInt(ROOM_ALPHABET.length)];
+  for (let i = 0; i < ROOM_CODE_LENGTH; i++) id += ROOM_ALPHABET[crypto.randomInt(ROOM_ALPHABET.length)];
   return id;
 };
 
@@ -475,7 +478,7 @@ module.exports = (io) => {
   });
 
   const createRoom = async (socket, { isPublic, isRated, guestOnly }) => {
-    for (let attempt = 0; attempt < 12; attempt++) {
+    for (let attempt = 0; attempt < 40; attempt++) {
       const roomId = generateRoomId();
       if (await Game.exists({ roomId })) continue;
       try {
