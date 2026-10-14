@@ -75,6 +75,40 @@ async function main() {
     };
   }
 
+  // Dev-only solution routes for the bots. The server never sends solutions to clients, so the local
+  // harness exposes them here. They are registered only by this wrapper (never by server/index.js):
+  // the express factory is wrapped so the app index.js creates gets these routes first.
+  //   GET /__dev/solution/:roomId  -> { roomId, status, groups: [{ categoryIndex, level, name, words }] }
+  //   GET /__dev/daily-solution    -> { date, groups: [...] }
+  if (process.env.LOCAL_DEV_ROUTES !== '0') {
+    const expressPath = require.resolve('express', { paths: [SERVER_DIR] });
+    const realExpress = require(expressPath);
+    const devExpress = function devExpress(...args) {
+      const app = realExpress(...args);
+      const groupsOf = (puzzle) => (puzzle && puzzle.categories ? puzzle.categories.map((name, ci) => ({
+        categoryIndex: ci,
+        level: puzzle.levels && puzzle.levels.length ? puzzle.levels[ci] : ci,
+        name,
+        words: puzzle.connections[ci].map((i) => puzzle.words[i]),
+      })) : []);
+      app.get('/__dev/solution/:roomId', async (req, res) => {
+        const Game = require(path.join(SERVER_DIR, 'models', 'Game'));
+        const game = await Game.findOne({ roomId: String(req.params.roomId).toUpperCase() }).lean();
+        if (!game) return res.status(404).json({ message: 'Game not found' });
+        res.json({ roomId: game.roomId, status: game.status, groups: groupsOf(game.puzzle) });
+      });
+      app.get('/__dev/daily-solution', async (req, res) => {
+        const DailyChallenge = require(path.join(SERVER_DIR, 'models', 'DailyChallenge'));
+        const challenge = await DailyChallenge.getTodaysChallenge();
+        res.json({ date: challenge.date, groups: groupsOf(challenge.puzzle) });
+      });
+      log('dev-only routes enabled: GET /__dev/solution/:roomId, GET /__dev/daily-solution');
+      return app;
+    };
+    Object.assign(devExpress, realExpress);
+    require.cache[expressPath].exports = devExpress;
+  }
+
   const shutdown = async (signal) => {
     log(`received ${signal}, shutting down`);
     try {
