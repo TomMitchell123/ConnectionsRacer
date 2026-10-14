@@ -43,6 +43,13 @@
   --primary-hover: var(--text-2);
   --success-color: var(--good);
   --danger-color: var(--bad);
+  --success-hover: var(--good);
+  --danger-hover: var(--bad);
+  --danger-text: var(--bad);
+  --danger-bg: var(--bg-2);
+  --warning-color: var(--c1);
+  --info-color: var(--bg-2);
+  --info-text: var(--text-2);
   --white: #ffffff;
   --black: #000000;
   color-scheme: light;
