@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import '../pages/AuthPages.css';
@@ -8,56 +8,50 @@ const VerifyEmail = () => {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const { token } = useParams();
-  const [verificationAttempted, setVerificationAttempted] = useState(false);
+  const attempted = useRef(false);
 
   useEffect(() => {
-    const verifyEmail = async () => {
-      if (verificationAttempted) return;
-      setVerificationAttempted(true);
-      
-      try {
-        const response = await axios.get(`/api/auth/verify-email/${token}`);
+    if (!token || attempted.current) return;
+    attempted.current = true;
+    axios
+      .get(`/api/auth/verify-email/${token}`)
+      .then(() => {
         setSuccess(true);
-        setVerifying(false);
         setError('');
-      } catch (err) {
+      })
+      .catch((err) => {
         setError(err.response?.data?.message || 'Verification failed');
-        setVerifying(false);
         setSuccess(false);
-      }
-    };
-
-    if (token) {
-      verifyEmail();
-    }
-  }, [token, verificationAttempted]);
+      })
+      .finally(() => setVerifying(false));
+  }, [token]);
 
   return (
-    <div className="auth-page">
-      <div className="auth-container">
+    <div className="auth">
+      <section className="cr-card auth-card">
         <h1>Email Verification</h1>
-        
-        {verifying && <p>Verifying your email...</p>}
-        
+
+        {verifying && <p className="cr-muted">Verifying your email</p>}
+
         {success && (
-          <div className="auth-success">
-            <p>Your email has been successfully verified!</p>
-            <Link to="/login" className="auth-button login-button">
-              Login to your account
-            </Link>
-          </div>
+          <>
+            <p className="auth-msg success" role="status">Your email has been successfully verified.</p>
+            <Link to="/login" className="cr-btn solid auth-btn">Login to your account</Link>
+          </>
         )}
-        
+
         {error && !success && (
-          <div className="auth-error">
-            <p>{error}</p>
-            <p>The verification link may have expired or is invalid.</p>
-            <Link to="/" className="auth-button">Return to Home</Link>
-          </div>
+          <>
+            <div className="auth-msg error" role="alert">
+              <p>{error}</p>
+              <p>The verification link may have expired or is invalid.</p>
+            </div>
+            <Link to="/" className="cr-btn auth-btn">Return to Home</Link>
+          </>
         )}
-      </div>
+      </section>
     </div>
   );
 };
 
-export default VerifyEmail; 
+export default VerifyEmail;
