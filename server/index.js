@@ -40,7 +40,9 @@ const io = socketIo(server, {
     methods: ['GET', 'POST'],
     credentials: true
   },
-  path: '/socket.io/'
+  path: '/socket.io/',
+  // Game events are tiny; refuse anything large.
+  maxHttpBufferSize: 16 * 1024
 });
 
 // Middleware
@@ -50,7 +52,7 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-auth-token']
 }));
-app.use(express.json());
+app.use(express.json({ limit: '16kb' }));
 
 // Initialize Passport
 app.use(passport.initialize());
@@ -58,11 +60,6 @@ app.use(passport.initialize());
 // Add cookie parser middleware
 app.use(cookieParser());
 
-
-// Debug middleware
-app.use((req, res, next) => {
-  next();
-});
 
 // Connect to MongoDB
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/connectionsracer';

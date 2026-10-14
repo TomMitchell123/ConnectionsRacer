@@ -1,62 +1,61 @@
 const express = require('express');
 const router = express.Router();
 const Game = require('../models/Game');
-const jwt = require('jsonwebtoken');
+const { cleanRoomId } = require('../utils/identity');
 
-// Middleware to authenticate token
-const auth = (req, res, next) => {
-  try {
-    // Get token from header
-    const token = req.headers.authorization?.split(' ')[1];
-    
-    if (!token) {
-      return res.status(401).json({ message: 'No token, authorization denied' });
-    }
-    
-    // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
-    // Add user id to request
-    req.userId = decoded.user.id;
-    next();
-  } catch (error) {
-    console.error('Auth middleware error:', error);
-    res.status(401).json({ message: 'Token is not valid' });
-  }
+// Public, read-only summaries. Never includes guest ids, and the puzzle solution only after the game is over.
+const summarize = (game) => {
+  const done = game.status === 'completed';
+  const puzzle = game.puzzle || {};
+  return {
+    roomId: game.roomId,
+    status: game.status,
+    isPrivate: !!game.isPrivate,
+    isRated: !!game.isRated,
+    guestOnly: !!game.guestOnly,
+    maxPlayers: game.maxPlayers || 4,
+    createdAt: game.createdAt,
+    startedAt: game.startedAt || null,
+    completedAt: game.completedAt || null,
+    players: (game.players || []).map((p) => ({
+      playerId: String(p._id),
+      username: p.username,
+      isGuest: !p.userId,
+      isHost: !!p.isHost,
+      status: p.status,
+      lives: p.lives,
+      foundCount: (p.found || p.completedCategories || []).length,
+      timeTaken: typeof p.timeTaken === 'number' ? p.timeTaken : null,
+      forfeited: !!p.forfeited,
+    })),
+    puzzle: done && Array.isArray(puzzle.words) && puzzle.words.length
+      ? { words: puzzle.words, categories: puzzle.categories, connections: puzzle.connections, levels: puzzle.levels }
+      : null,
+  };
 };
 
-// Get all games
+// Recent games
 router.get('/', async (req, res) => {
   try {
-    const games = await Game.find()
-      .sort({ createdAt: -1 })
-      .limit(20)
-      .populate('hostId', 'username')
-      .populate('players.userId', 'username');
-    
-    res.json(games);
+    const games = await Game.find().sort({ createdAt: -1 }).limit(20).lean();
+    res.json(games.map(summarize));
   } catch (error) {
-    console.error('Get games error:', error);
+    console.error('Get games error:', error.message);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-// Get game by room ID
+// One game by room code
 router.get('/:roomId', async (req, res) => {
   try {
-    const game = await Game.findOne({ roomId: req.params.roomId })
-      .populate('hostId', 'username')
-      .populate('players.userId', 'username');
-    
-    if (!game) {
-      return res.status(404).json({ message: 'Game not found' });
-    }
-    
-    res.json(game);
+    const roomId = cleanRoomId(req.params.roomId);
+    const game = roomId ? await Game.findOne({ roomId }).lean() : null;
+    if (!game) return res.status(404).json({ message: 'Game not found' });
+    res.json(summarize(game));
   } catch (error) {
-    console.error('Get game error:', error);
+    console.error('Get game error:', error.message);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-module.exports = router; 
+module.exports = router;

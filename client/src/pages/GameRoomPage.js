@@ -1,321 +1,371 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useGame } from '../contexts/GameContext';
-import { useAuth } from '../contexts/AuthContext';
-import './GameRoomPage.css';
 import GamePlayUI from '../components/GamePlayUI';
+import GameResults from '../components/GameResults';
+import { CAT, Avatar, buildShareText, copyText, fmtTime } from '../components/ShareResults';
+import './GameRoomPage.css';
 
-const GameRoomPage = () => {
-  const { roomId } = useParams();
-  const { socket, connected, currentGame, leaveGame, isProcessingGameAction } = useGame();
-  const { user, isGuest, token, guestId } = useAuth();
-  const [players, setPlayers] = useState([]);
-  const [gameStatus, setGameStatus] = useState('waiting');
-  const [countdown, setCountdown] = useState(null);
-  const [isReady, setIsReady] = useState(false);
-  const [copySuccess, setCopySuccess] = useState(false);
-  const [puzzle, setPuzzle] = useState(null);
+// Errors that mean this page cannot show the room at all.
+const LEAVE_CODES = ['NOT_FOUND', 'STARTED', 'FULL', 'REGISTERED_ONLY', 'NOT_IN_GAME'];
+
+function Countdown({ count }) {
+  return (
+    <div className="room-count-wrap">
+      <div className="room-count" key={count} aria-live="assertive">{count}</div>
+    </div>
+  );
+}
+
+function Lobby({ roomId, game, you, onReady, onLeave, colorOf }) {
+  const me = game.players.find((p) => p.playerId === you);
+  const isReady = me && me.status === 'ready';
+  const starting = game.status === 'starting';
+  const copy = () => copyText(roomId, 'Code copied');
+  return (
+    <div className="cr-page">
+      <div className="room-lobby">
+        <section className="cr-card cr-card-pad room-code-card">
+          <div className="cr-label">Room code</div>
+          <div className="room-code">{roomId}</div>
+          <p className="cr-muted">Share this code with friends.</p>
+          <div className="room-row">
+            <button type="button" className="cr-btn sm" onClick={copy}>Copy Code</button>
+            <span className={`cr-pill${game.isRated ? ' rated' : ''}`}>{game.isRated ? 'Rated' : 'Standard'}</span>
+          </div>
+          <div className="room-row room-actions">
+            <button type="button" className={`cr-btn${isReady ? '' : ' solid'}`} onClick={() => onReady(!isReady)} disabled={!me}>
+              {isReady ? 'Not Ready' : 'Ready'}
+            </button>
+            <button type="button" className="cr-btn" onClick={onLeave}>Leave Game</button>
+          </div>
+          <p className="cr-label">
+            {starting ? 'Everyone is ready. Starting now.' : 'The game starts when every player is ready.'}
+          </p>
+        </section>
+
+        <section className="cr-card room-players">
+          <div className="cr-row-head cr-card-pad room-players-head">
+            <h2 className="cr-section-title">Players</h2>
+            <span className="cr-label cr-tnum">{game.players.length}/{game.maxPlayers || 4}</span>
+          </div>
+          <div>
+            {[0, 1, 2, 3].map((i) => {
+              const p = game.players[i];
+              if (!p) {
+                return (
+                  <div key={`empty-${i}`} className="cr-tr room-empty">
+                    <span className="cr-player"><span className="cr-av room-empty-av" aria-hidden="true" />Waiting for player</span>
+                    <span />
+                  </div>
+                );
+              }
+              return (
+                <div key={p.playerId} className={`cr-tr${p.playerId === you ? ' cr-me' : ''}`}>
+                  <span className="cr-player">
+                    <Avatar name={p.username} color={colorOf(p.playerId)} />
+                    <b>{p.username}</b>
+                    {p.rating != null && <span className="cr-faint cr-tnum">{p.rating}</span>}
+                    {p.isHost && <span className="cr-pill">Host</span>}
+                    {!p.connected && <span className="cr-faint">Offline</span>}
+                  </span>
+                  <span className={`room-ready${p.status === 'ready' ? ' yes' : ''}`}>
+                    {p.status === 'ready' ? 'Ready' : 'Not Ready'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+const GameRoom = ({ roomId }) => {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [isLeaving, setIsLeaving] = useState(false);
-  const [leaveButtonEnabled, setLeaveButtonEnabled] = useState(true);
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const { socket, authed, leaveGame, playAgain, setCurrentGame, clearCurrentGame } = useGame();
+
+  const [game, setGame] = useState(null);
+  const [you, setYou] = useState(null);
+  const [words, setWords] = useState([]);
+  const [startedAt, setStartedAt] = useState(null);   // local clock ms
+  const [myGroups, setMyGroups] = useState([]);
+  const [guesses, setGuesses] = useState([]);
+  const [lives, setLives] = useState(4);
+  const [countdown, setCountdown] = useState(null);
+  const [results, setResults] = useState(null);
+  const [showResults, setShowResults] = useState(false);
+  const [outAt, setOutAt] = useState(null);           // local ms when I ran out of lives
+  const pending = useRef(new Map());
+  const seqRef = useRef(0);
+  const offsetRef = useRef(0); // server clock minus local clock
+
+  // Apply a full state payload (room_created, room_joined, game_state).
+  const applyState = useCallback((data) => {
+    if (!data || data.roomId !== roomId) return;
+    if (typeof data.serverNow === 'number') offsetRef.current = data.serverNow - Date.now();
+    setGame(data.game);
+    setYou(data.you);
+    setWords(data.puzzle ? data.puzzle.words : []);
+    setStartedAt(data.game.startedAt ? new Date(data.game.startedAt).getTime() - offsetRef.current : null);
+    if (data.me) {
+      setMyGroups(data.me.foundGroups || []);
+      setGuesses(data.me.guesses || []);
+      setLives(data.me.lives);
+      setOutAt(data.me.outAt ? new Date(data.me.outAt).getTime() - offsetRef.current : null);
+    }
+    if (data.game.status !== 'starting') setCountdown(null);
+    setResults(data.results || null);
+    setShowResults(!!data.results);
+    setCurrentGame(data.game.status === 'completed' ? null : { roomId, status: data.game.status });
+  }, [roomId, setCurrentGame]);
+
+  const patchPlayer = useCallback((playerId, patch) => {
+    setGame((g) => (g ? { ...g, players: g.players.map((p) => (p.playerId === playerId ? { ...p, ...patch } : p)) } : g));
+  }, []);
 
   useEffect(() => {
-    if (!connected || !socket) {
-      return;
-    }
-
-    if (currentGame && currentGame.roomId === roomId) {
-      setPlayers(currentGame.players);
-      setGameStatus(currentGame.status);
-      setPuzzle(currentGame.puzzle);
-      
-      const currentPlayer = currentGame.players.find(p => 
-        (p.userId === (user?._id || null)) || (p.guestId === (isGuest ? guestId : null))
-      );
-      if (currentPlayer) {
-        setIsReady(currentPlayer.status === 'ready');
-      }
-    } else {
-      socket.emit('join_room', { roomId });
-    }
-
-    const handlePlayerJoined = (data) => {
-      setPlayers(data.game.players);
-      setGameStatus(data.game.status);
-    };
-
-    const handlePlayerLeft = (data) => {
-      setPlayers(data.game.players);
-    };
-
-    const handleGameUpdate = (data) => {
-      if (data.game.roomId === roomId) {
-        setPlayers(data.game.players);
-        setGameStatus(data.game.status);
-        
-        const currentPlayer = data.game.players.find(p => {
-          if (p.userId && user?._id) {
-            return p.userId === user._id;
-          }
-          if (p.guestId && isGuest && guestId) {
-            return p.guestId === guestId;
-          }
-          return false;
-        });
-        
-        if (currentPlayer) {
-          setIsReady(currentPlayer.status === 'ready');
+    if (!socket || !authed) return undefined;
+    const mine = (d) => d && (!d.roomId || d.roomId === roomId);
+    const onGame = (d) => { if (d && d.game && d.game.roomId === roomId) setGame(d.game); };
+    const handlers = {
+      room_created: applyState,
+      room_joined: applyState,
+      game_state: applyState,
+      game_update: onGame,
+      player_joined: onGame,
+      player_left: onGame,
+      player_rejoined: onGame,
+      game_countdown: (d) => setCountdown(d.count),
+      countdown_cancelled: (d) => { if (mine(d)) setCountdown(null); },
+      game_start: (d) => {
+        if (!mine(d)) return;
+        if (typeof d.serverNow === 'number') offsetRef.current = d.serverNow - Date.now();
+        setCountdown(null);
+        setGame(d.game);
+        setWords(d.puzzle.words);
+        setStartedAt(new Date(d.startedAt).getTime() - offsetRef.current);
+        setMyGroups([]);
+        setGuesses([]);
+        setLives(4);
+        setOutAt(null);
+        setResults(null);
+        setShowResults(false);
+        setCurrentGame({ roomId, status: 'playing' });
+      },
+      player_progress: (d) => patchPlayer(d.playerId, { foundLevels: d.foundLevels, foundCount: d.foundCount }),
+      player_lives: (d) => patchPlayer(d.playerId, { lives: d.lives }),
+      player_out: (d) => patchPlayer(d.playerId, { status: 'out', ...(d.reason === 'forfeit' ? { forfeited: true } : {}) }),
+      player_completed: (d) => patchPlayer(d.playerId, { status: 'completed', timeTaken: d.timeTaken }),
+      game_completed: (d) => {
+        if (!mine(d)) return;
+        setResults(d);
+        // Keep seat order (avatar colors); take the final numbers from the results.
+        setGame((g) => (g ? {
+          ...g,
+          status: 'completed',
+          players: g.players.map((p) => ({ ...p, ...(d.players.find((x) => x.playerId === p.playerId) || {}) })),
+        } : g));
+        clearCurrentGame();
+        setTimeout(() => setShowResults(true), 1200);
+      },
+      connection_correct: (d) => {
+        setMyGroups((gs) => (gs.some((g) => g.level === d.level) ? gs : [...gs, d]));
+        const resolve = pending.current.get(d.seq);
+        if (resolve) { pending.current.delete(d.seq); resolve({ type: 'correct', foundCount: d.foundCount }); }
+      },
+      connection_incorrect: (d) => {
+        setLives(d.lives);
+        if (d.lives === 0) setOutAt(Date.now());
+        const resolve = pending.current.get(d.seq);
+        if (resolve) { pending.current.delete(d.seq); resolve({ type: 'incorrect', oneAway: d.oneAway, lives: d.lives }); }
+      },
+      connection_rejected: (d) => {
+        const resolve = pending.current.get(d.seq);
+        if (resolve) { pending.current.delete(d.seq); resolve({ type: 'rejected', message: d.message }); }
+      },
+      game_error: (d) => {
+        if (!d) return;
+        // The context already shows the message. Unblock a waiting guess, and leave rooms we cannot be in.
+        pending.current.forEach((resolve) => resolve({ type: 'error' }));
+        pending.current.clear();
+        if (d.code === 'ALREADY_IN_GAME' && d.roomId && d.roomId !== roomId) {
+          navigateRef.current(`/game/${d.roomId}`, { replace: true });
+        } else if ((d.roomId === roomId || (!d.roomId && d.code === 'NOT_FOUND')) && LEAVE_CODES.includes(d.code)) {
+          clearCurrentGame();
+          navigateRef.current('/', { replace: true });
         }
-      }
+      },
     };
-    
-    const handleRoomJoined = (data) => {
-      if (data.roomId === roomId) {
-        setPlayers(data.game.players);
-        setGameStatus(data.game.status);
-        
-        const currentPlayer = data.game.players.find(p => {
-          if (p.userId && user?._id) {
-            return p.userId === user._id;
-          }
-          if (p.guestId && isGuest && guestId) {
-            return p.guestId === guestId;
-          }
-          return false;
-        });
-        
-        if (currentPlayer) {
-          setIsReady(currentPlayer.status === 'ready');
-        }
-      }
-    };
-    
-    const handleCountdown = (data) => {
-      setCountdown(data.count);
-    };
-
-    const handleGameStart = (data) => {
-      setGameStatus('playing');
-      setCountdown(null);
-      
-      if (data.puzzle) {
-        setPuzzle(data.puzzle);
-      }
-    };
-
-    const handleGameError = (error) => {
-      console.error('Game error:');
-      if (error.message === 'Authentication required') {
-        if (token) {
-          socket.emit('authenticate', { token });
-        } else if (isGuest && guestId) {
-          socket.emit('authenticate', { isGuest: true, guestId });
-        }
-        
-        setTimeout(() => {
-          socket.emit('join_room', { roomId });
-        }, 1000);
-      }
-    };
-
-    const handlePlayerRejoined = (data) => {
-      setPlayers(data.game.players);
-    };
-
-    const handleReconnectedToGame = (data) => {
-      if (data.roomId === roomId) {
-        setPlayers(data.game.players);
-        setGameStatus(data.game.status);
-        
-        const currentPlayer = data.game.players.find(p => 
-          (p.userId === (user?._id || null)) || (p.guestId === (isGuest ? guestId : null))
-        );
-        if (currentPlayer) {
-          setIsReady(currentPlayer.status === 'ready');
-        }
-      }
-    };
-
-    const handleGameState = (data) => {
-      if (data.roomId === roomId) {
-        setPlayers(data.game.players);
-        setGameStatus(data.game.status);
-        
-        if (data.game.puzzle) {
-          setPuzzle(data.game.puzzle);
-        }
-        
-        const currentPlayer = data.game.players.find(p => 
-          (p.userId === (user?._id || null)) || (p.guestId === (isGuest ? guestId : null))
-        );
-        if (currentPlayer) {
-          setIsReady(currentPlayer.status === 'ready');
-        }
-      }
-    };
-
-    socket.on('player_joined', handlePlayerJoined);
-    socket.on('player_left', handlePlayerLeft);
-    socket.on('game_update', handleGameUpdate);
-    socket.on('room_joined', handleRoomJoined);
-    socket.on('game_countdown', handleCountdown);
-    socket.on('game_start', handleGameStart);
-    socket.on('game_error', handleGameError);
-    socket.on('player_rejoined', handlePlayerRejoined);
-    socket.on('reconnected_to_game', handleReconnectedToGame);
-    socket.on('game_state', handleGameState);
-
-    socket.emit('get_game_state', { roomId });
-
-    // Set loading to false once we have game state
-    setLoading(false);
-    
+    Object.entries(handlers).forEach(([event, fn]) => socket.on(event, fn));
+    // Join (or rejoin after a reload or reconnect). The server replies with the full state.
+    socket.emit('join_room', { roomId });
+    const pendingMap = pending.current;
     return () => {
-      socket.off('player_joined', handlePlayerJoined);
-      socket.off('player_left', handlePlayerLeft);
-      socket.off('game_update', handleGameUpdate);
-      socket.off('room_joined', handleRoomJoined);
-      socket.off('game_countdown', handleCountdown);
-      socket.off('game_start', handleGameStart);
-      socket.off('game_error', handleGameError);
-      socket.off('player_rejoined', handlePlayerRejoined);
-      socket.off('reconnected_to_game', handleReconnectedToGame);
-      socket.off('game_state', handleGameState);
+      Object.entries(handlers).forEach(([event, fn]) => socket.off(event, fn));
+      pendingMap.forEach((resolve) => resolve(null));
+      pendingMap.clear();
     };
-  }, [connected, socket, roomId, currentGame, user, isGuest, guestId]);
+  }, [socket, authed, roomId, applyState, patchPlayer, setCurrentGame, clearCurrentGame]);
 
-  const handleLeaveGame = async () => {
-    setIsLeaving(true);
-    
-    const success = await leaveGame();
-    
-    if (success) {
-      navigate('/');
-    } else {
-      setIsLeaving(false);
-    }
+  const submitGuess = useCallback((selection) => new Promise((resolve) => {
+    if (!socket) return resolve({ type: 'error', message: 'Not connected' });
+    seqRef.current += 1;
+    const seq = seqRef.current;
+    pending.current.set(seq, (res) => {
+      if (res && res.type !== 'rejected' && res.type !== 'error') setGuesses((g) => [...g, selection]);
+      resolve(res);
+    });
+    socket.emit('submit_connection', { roomId, words: selection, seq });
+    setTimeout(() => {
+      const r = pending.current.get(seq);
+      if (r) { pending.current.delete(seq); r({ type: 'error', message: 'No answer from the server. Try again.' }); }
+    }, 8000);
+  }), [socket, roomId]);
+
+  const colorOf = useMemo(() => {
+    const map = new Map();
+    (game ? game.players : []).forEach((p, i) => map.set(p.playerId, CAT[i % 4]));
+    return (id) => map.get(id) || CAT[0];
+  }, [game]);
+
+  const onLeave = async () => {
+    await leaveGame(roomId);
+    navigate('/');
+  };
+  const onReady = (ready) => {
+    if (socket) socket.emit('toggle_ready', { roomId, ready });
   };
 
-  const handleToggleReady = () => {
-    if (!connected || !socket) {
-      alert('Not connected to server, please refresh the page and try again.');
-      return;
-    }
-    
-    console.log('Toggling ready state for room:', roomId);
-    socket.emit('toggle_ready', { roomId });
-  };
-
-  const handleCopyCode = () => {
-    navigator.clipboard.writeText(roomId);
-    setCopySuccess(true);
-    setTimeout(() => setCopySuccess(false), 2000);
-  };
-
-  const getPlayerName = (player) => {
-    if (player.username) {
-      return player.username;
-    } else if (player.userId && player.userId.username) {
-      return player.userId.username;
-    } else if (player.guestId) {
-      return `Guest_${player.guestId.substring(0, 6)}`;
-    }
-    return 'Player';
-  };
-
-  const isAllPlayersReady = () => {
-    return players.length > 0 && players.every(p => p.status === 'ready');
-  };
-
-  if (loading || isProcessingGameAction || isLeaving) {
+  if (!game) {
     return (
-      <div className="game-room-loading">
-        <h2>{isLeaving ? 'Leaving Game' : 'Loading Game Room'}</h2>
-        <div className="loading-spinner"></div>
-        <p>{isLeaving ? 'Please wait while we clean up...' : 'Please wait while we set up your game'}</p>
+      <div className="cr-page">
+        <p className="cr-muted room-loading">{authed ? 'Loading game' : 'Connecting to the game server'}</p>
       </div>
     );
   }
 
-  return (
-    <div className="game-room-page">
-      {countdown !== null && (
-        <div className="countdown-overlay">
-          <div className="countdown-number">{countdown}</div>
-        </div>
-      )}
-      
-      <div className="game-room-header">
-        <h1>Game Room: {roomId}</h1>
-        <div className="game-status">
-          <div className="status-badge">Status: {gameStatus}</div>
-        </div>
-      </div>
+  const me = game.players.find((p) => p.playerId === you);
+  const overlay = countdown != null ? <Countdown count={countdown} /> : null;
 
-      {gameStatus === 'waiting' ? (
-        <div className="game-room-content">
-          <div className="players-section">
-            <h2>Players</h2>
-            <div className="players-list">
-              {players.map((player, index) => (
-                <div key={index} className="player-card">
-                  <div className="player-avatar">
-                    {player.isHost ? '👑' : '👤'}
-                  </div>
-                  <div className="player-info">
-                    <div className="player-name">{getPlayerName(player)}</div>
-                    {player.rating && (
-                      <div className="player-rating">Rating: {player.rating}</div>
-                    )}
-                    <div className={`player-status ${player.status === 'ready' ? 'ready' : 'not-ready'}`}>
-                      {player.status === 'ready' ? 'Ready' : 'Not Ready'}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+  if (game.status === 'waiting' || game.status === 'starting') {
+    return (
+      <>
+        <Lobby roomId={roomId} game={game} you={you} onReady={onReady} onLeave={onLeave} colorOf={colorOf} />
+        {overlay}
+      </>
+    );
+  }
 
-          <div className="room-info-section">
-            <h2>Share this code with friends:</h2>
-            <div className="room-code-container">
-              <div className="room-code">{roomId}</div>
-              <button className="copy-button" onClick={handleCopyCode}>
-                {copySuccess ? '✓ Copied' : 'Copy Code'}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <GamePlayUI puzzle={puzzle} roomId={roomId} players={players} />
-      )}
-
-      <div className="game-room-footer">
-        {gameStatus === 'waiting' && (
+  if (results && showResults) {
+    const mine = results.players.find((p) => p.playerId === you) || {};
+    const solved = mine.status === 'completed';
+    const history = (mine.submissions || []).map((s) => s.levels);
+    const foundLevels = mine.foundLevels || [];
+    const missed = results.solution.filter((g) => !foundLevels.includes(g.level));
+    let rating;
+    if (!results.isRated) rating = { value: '-', label: 'Unrated game' };
+    else if (typeof mine.ratingChange === 'number') {
+      rating = {
+        value: `${mine.ratingChange >= 0 ? '+' : ''}${mine.ratingChange}`,
+        label: `Rating, now ${mine.newRating}`,
+        tone: mine.ratingChange >= 0 ? 'up' : 'down',
+      };
+    } else rating = { value: '-', label: 'Rating unchanged' };
+    const share = buildShareText({
+      title: 'Connections Racer',
+      subtitle: `Room ${roomId}, place ${mine.place} of ${results.players.length}`,
+      solved,
+      time: mine.timeTaken,
+      history,
+    });
+    return (
+      <GameResults
+        label={`Room ${roomId}`}
+        title={solved ? 'Puzzle Solved!' : 'Out of Lives'}
+        stats={[
+          { label: 'Time', value: solved ? fmtTime(mine.timeTaken) : '-' },
+          { label: 'Place', value: mine.place || '-', suffix: `/ ${results.players.length}` },
+          { label: 'Mistakes', value: mine.mistakes ?? 0 },
+          rating,
+        ]}
+        table={{
+          title: 'Final Standings',
+          kind: 'race',
+          rows: results.players.map((p) => ({
+            key: p.playerId,
+            rank: p.place,
+            name: p.username,
+            color: colorOf(p.playerId),
+            isYou: p.playerId === you,
+            foundLevels: p.foundLevels,
+            time: p.status === 'completed' ? p.timeTaken : null,
+            lives: p.lives,
+          })),
+        }}
+        history={history}
+        missed={missed}
+        onCopy={() => copyText(share, 'Results copied')}
+        actions={(
           <>
-            <button 
-              className={`ready-button ${isReady ? 'ready-active' : ''}`}
-              onClick={handleToggleReady}
-            >
-              {isReady ? 'Not Ready?' : 'Ready?'}
-            </button>
-            <button 
-              className={`leave-button ${isLeaving ? 'leaving' : ''}`}
-              onClick={handleLeaveGame}
-              disabled={isLeaving || isProcessingGameAction || !leaveButtonEnabled}
-            >
-              {isLeaving ? (
-                <span className="dot-animation">Leaving Game</span>
-              ) : (
-                'Leave Game'
-              )}
-            </button>
+            <button type="button" className="cr-btn solid" onClick={() => playAgain(roomId)}>Play Again</button>
+            <button type="button" className="cr-btn" onClick={() => navigate('/')}>Back to Home</button>
           </>
         )}
-      </div>
-    </div>
+      />
+    );
+  }
+
+  // Playing (or the game just ended and results are about to show).
+  const myStatus = me ? me.status : 'out';
+  const done = myStatus === 'completed' || myStatus === 'out';
+  const myEnd = me && me.status === 'completed' && startedAt != null && typeof me.timeTaken === 'number'
+    ? startedAt + me.timeTaken * 1000
+    : null;
+  const endedAt = myEnd || (done ? (outAt || startedAt) : null);
+  const players = game.players.map((p) => ({ ...p, isYou: p.playerId === you, color: colorOf(p.playerId) }));
+  const waiting = game.players.filter((p) => p.status === 'playing').length;
+
+  return (
+    <>
+      <GamePlayUI
+        label={`Room ${roomId}`}
+        words={words}
+        foundGroups={myGroups}
+        guesses={guesses}
+        lives={me ? me.lives ?? lives : lives}
+        startedAt={startedAt}
+        endedAt={endedAt}
+        locked={done || game.status !== 'playing'}
+        onSubmit={submitGuess}
+        players={players}
+        footer={done ? (
+          <div className="race-footer">
+            <p>
+              {game.status === 'completed' || waiting === 0
+                ? 'Game over.'
+                : `Waiting for ${waiting} ${waiting === 1 ? 'player' : 'players'} to finish.`}
+            </p>
+            <div className="race-footer-actions">
+              {results && <button type="button" className="cr-btn solid" onClick={() => setShowResults(true)}>See Results</button>}
+              <button type="button" className="cr-btn" onClick={() => navigate('/')}>Back to Home</button>
+            </div>
+          </div>
+        ) : null}
+      />
+      {overlay}
+    </>
   );
 };
 
-export default GameRoomPage; 
+// Remount per room so nothing from a previous room (for example after Play Again) carries over.
+const GameRoomPage = () => {
+  const params = useParams();
+  const roomId = String(params.roomId || '').toUpperCase();
+  return <GameRoom key={roomId} roomId={roomId} />;
+};
+
+export default GameRoomPage;

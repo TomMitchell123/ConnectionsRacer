@@ -1,826 +1,219 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useGame } from '../contexts/GameContext';
-import { useAuth } from '../contexts/AuthContext';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from './Toast';
+import { CAT, Avatar, Dots, Progress, fmtTime } from './ShareResults';
 import './GamePlayUI.css';
-import { useNavigate } from 'react-router-dom';
-import GameTimer from './GameTimer';
 
-const GamePlayUI = ({ puzzle, roomId, players }) => {
-  const { socket, leaveGame } = useGame();
-  const { user, isGuest, guestId } = useAuth();
-  const [selectedWords, setSelectedWords] = useState([]);
-  const [words, setWords] = useState([]);
-  const [playerProgress, setPlayerProgress] = useState({});
-  const [playerLives, setPlayerLives] = useState({});
-  const [completedCategories, setCompletedCategories] = useState({});
-  const [foundGroups, setFoundGroups] = useState([]);
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [isShaking, setIsShaking] = useState(false);
-  const [oneAwayMessage, setOneAwayMessage] = useState(null);
-  const shuffledState = useRef(null);
-  const wordGridRef = useRef(null);
-  const wordIndicesRef = useRef(null); 
-  const originalPuzzleRef = useRef(null);
-  const [isPlayerDone, setIsPlayerDone] = useState(false);
-  const navigate = useNavigate();
-  const [isTimerRunning, setIsTimerRunning] = useState(true);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [submissionHistory, setSubmissionHistory] = useState([]);
-  const [isLeaving, setIsLeaving] = useState(false);
-  const [showUnfoundCategories, setShowUnfoundCategories] = useState(false);
-  
-  
-  const currentPlayerId = user?._id || (isGuest ? guestId : null);
-  
- 
-  const categoryColors = {
-    0: '#f5e07e', 
-    1: '#a7c268', 
-    2: '#b4c3e4', 
-    3: '#b283c1'  
-  };
-  
-  
-  useEffect(() => {
-    if (shuffledState.current) {
-      localStorage.setItem(`shuffle-${roomId}`, JSON.stringify(shuffledState.current));
-    }
-  }, [shuffledState.current, roomId]);
-  
- 
-  useEffect(() => {
-    if (foundGroups.length > 0) {
-      localStorage.setItem(`foundGroups-${roomId}`, JSON.stringify(foundGroups));
-    }
-  }, [foundGroups, roomId]);
-  
-  useEffect(() => {
-    if (!socket) return;
-    
-    
-    if (!isInitialized) {
-      socket.emit('get_game_state', { roomId });
-      setIsInitialized(true);
-      
-      
-      const savedShuffle = localStorage.getItem(`shuffle-${roomId}`);
-      if (savedShuffle) {
-        shuffledState.current = JSON.parse(savedShuffle);
-      }
-      
-     
-      const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
-      if (savedFoundGroups) {
-        setFoundGroups(JSON.parse(savedFoundGroups));
-      }
-      
-     
-      const savedStartTime = localStorage.getItem(`timer-start-${roomId}`);
-      if (savedStartTime) {
-       
-        setIsTimerRunning(true);
-      }
-    }
-    
-   
-    const handleGameState = (data) => {
-      if (data.roomId === roomId) {
-        
-        
-        if (!originalPuzzleRef.current && data.game.puzzle) {
-          originalPuzzleRef.current = data.game.puzzle;
-        }
-        
-       
-        const puzzleToUse = originalPuzzleRef.current || data.game.puzzle;
-        
-       
-        if (puzzleToUse && puzzleToUse.words) {
-          setWords(puzzleToUse.words);
-        }
-        
-       
-        const livesData = {};
-        data.game.players.forEach(player => {
-          const playerId = player.userId || player.guestId;
-          livesData[playerId] = player.lives;
-        });
-        setPlayerLives(livesData);
-        
-       
-        const categoriesData = {};
-        data.game.players.forEach(player => {
-          const playerId = player.userId || player.guestId;
-          if (player.completedCategories && player.completedCategories.length > 0) {
-            categoriesData[playerId] = player.completedCategories;
-          } else {
-            categoriesData[playerId] = [];
-          }
-        });
-        setCompletedCategories(categoriesData);
-        
-       
-        if (currentPlayerId && categoriesData[currentPlayerId] && categoriesData[currentPlayerId].length > 0) {
-          const playerCategories = categoriesData[currentPlayerId];
-          
-          
-          const playerFoundGroups = [];
-          
-          playerCategories.forEach(categoryIndex => {
-            if (puzzleToUse.connections && 
-                puzzleToUse.categories && 
-                puzzleToUse.connections[categoryIndex]) {
-              const connection = puzzleToUse.connections[categoryIndex];
-              const categoryWords = connection.map(index => puzzleToUse.words[index]);
-              
-              playerFoundGroups.push({
-                categoryIndex,
-                categoryName: puzzleToUse.categories[categoryIndex],
-                words: categoryWords,
-                color: categoryColors[categoryIndex % categoryColors.length]
-              });
-            }
-          });
-          
-          
-          if (playerFoundGroups.length > 0 && (foundGroups.length === 0 || 
-              playerFoundGroups.length !== foundGroups.length)) {
-            setFoundGroups(playerFoundGroups);
-            
-            localStorage.setItem(`foundGroups-${roomId}`, JSON.stringify(playerFoundGroups));
-          }
-        }
-      }
-    };
-    
-    
-    const handlePlayerProgress = (data) => {
-      setPlayerProgress(prev => ({
-        ...prev,
-        [data.playerId]: data.progress
-      }));
-    };
-    
-    
-    const handlePlayerLives = (data) => {
-      
-      if (data.playerId === currentPlayerId) {
-        const currentLives = playerLives[currentPlayerId] || 4;
-        if (data.lives < currentLives) {
-         
-          setIsShaking(true);
-          setTimeout(() => setIsShaking(false), 500);
-          
-         
-          setSelectedWords([]);
-        }
-      }
-      
-      setPlayerLives(prev => ({
-        ...prev,
-        [data.playerId]: data.lives
-      }));
-    };
-    
-   
-    const handleConnectionError = () => {
-      
-      setIsShaking(true);
-      setTimeout(() => setIsShaking(false), 500);
-      
-      
-      setSelectedWords([]);
-    };
-    
-   
-    const handleCompletedCategory = (data) => {
-      
-      setCompletedCategories(prev => {
-        const playerCategories = prev[data.playerId] || [];
-        
-        if (!playerCategories.includes(data.categoryIndex)) {
-          return {
-            ...prev,
-            [data.playerId]: [...playerCategories, data.categoryIndex]
-          };
-        }
-        return prev;
-      });
-      
-    
-      if (data.playerId === currentPlayerId && data.words && data.categoryName) {
-        
-        setFoundGroups(prev => {
-         
-          const exists = prev.some(group => group.categoryIndex === data.categoryIndex);
-          if (!exists) {
-            const newFoundGroups = [
-              ...prev, 
-              {
-                categoryIndex: data.categoryIndex,
-                categoryName: data.categoryName,
-                words: data.words,
-                color: categoryColors[data.categoryIndex]
-              }
-            ];
-            
-            
-            localStorage.setItem(`foundGroups-${roomId}`, JSON.stringify(newFoundGroups));
-            
-            return newFoundGroups;
-          }
-          return prev;
-        });
-        
-       
-        setSelectedWords([]);
-      }
-      
-    
-      if (data.playerId === currentPlayerId) {
-        setSubmissionHistory(prev => {
-          if (prev.length === 0) return prev;
-          
-          const updated = [...prev];
-          const lastIndex = updated.length - 1;
-          
-          updated[lastIndex] = {
-            ...updated[lastIndex],
-            result: 'correct',
-            categoryName: data.categoryName,
-            categoryIndex: data.categoryIndex
-          };
-          
-          localStorage.setItem(`submissions-${roomId}`, JSON.stringify(updated));
-          
-          return updated;
-        });
-      }
-    };
-    
-    
-    const handleConnectionIncorrect = (data) => {
-     
-      setSubmissionHistory(prev => {
-        if (prev.length === 0) return prev;
-        
-        const updated = [...prev];
-        const lastIndex = updated.length - 1;
-        updated[lastIndex] = {
-          ...updated[lastIndex],
-          result: 'incorrect',
-          oneAway: data.oneAway || false
-        };
-        
-       
-        localStorage.setItem(`submissions-${roomId}`, JSON.stringify(updated));
-        
-        return updated;
-      });
-      
-    
-      if (data.oneAway) {
-        setOneAwayMessage("one away!");
-        setTimeout(() => setOneAwayMessage(null), 3000);
-      }
-      
-     
-      setIsShaking(true);
-      setTimeout(() => setIsShaking(false), 500);
-      
-      
-      setSelectedWords([]);
-    };
-    
-    
-    const handleGameCompleted = (data) => {
-      
-    
-      if (data.results) {
-        
-       
-        const currentPlayerResult = data.results.find(p => 
-          p.userId === currentPlayerId || p.guestId === currentPlayerId
-        );
-        
-        
-        if (currentPlayerResult && !currentPlayerResult.isGuest) {
-        }
-      }
-      
-    
-    };
-    
-    socket.on('game_start', () => {
-      setIsTimerRunning(true);
-    });
-    
-    socket.on('game_completed', () => {
-      setIsTimerRunning(false);
-    });
-    
-    socket.on('player_completed', (data) => {
-      if (data.playerId === currentPlayerId) {
-        setIsTimerRunning(false);
-      }
-    });
-    
-    socket.on('game_state', handleGameState);
-    socket.on('player_progress', handlePlayerProgress);
-    socket.on('player_lives', handlePlayerLives);
-    socket.on('category_completed', handleCompletedCategory);
-    socket.on('connection_error', handleConnectionError);
-    socket.on('connection_incorrect', handleConnectionIncorrect);
-    socket.on('game_completed', handleGameCompleted);
-    
-    return () => {
-      socket.off('game_state', handleGameState);
-      socket.off('player_progress', handlePlayerProgress);
-      socket.off('player_lives', handlePlayerLives);
-      socket.off('category_completed', handleCompletedCategory);
-      socket.off('connection_error', handleConnectionError);
-      socket.off('connection_incorrect', handleConnectionIncorrect);
-      socket.off('game_completed', handleGameCompleted);
-      socket.off('game_start');
-      socket.off('player_completed');
-      
-    
-      socket.on('game_completed', () => {
-        localStorage.removeItem(`shuffle-${roomId}`);
-      });
-    };
-  }, [socket, roomId, categoryColors, currentPlayerId, isInitialized]);
-  
-  
-  useEffect(() => {
-   
-    const playerHasNoLives = (playerLives[currentPlayerId] || 0) <= 0;
-    const allCategoriesFound = foundGroups.length === 4;
-    
-    setIsPlayerDone(playerHasNoLives || allCategoriesFound);
-    
-  
-    setShowUnfoundCategories(playerHasNoLives);
-  }, [playerLives, foundGroups, currentPlayerId]);
-  
-  const handleWordClick = (word) => {
-   
-    const isWordInFoundGroup = foundGroups.some(group => 
-      group.words.includes(word)
-    );
-    
-    if (isWordInFoundGroup) return;
-    
-   
-    if (selectedWords.includes(word)) {
-      setSelectedWords(selectedWords.filter(w => w !== word));
-    } else {
-   
-      if (selectedWords.length < 4) {
-        const newSelectedWords = [...selectedWords, word];
-        setSelectedWords(newSelectedWords);
-      }
-    }
-  };
-  
-  const handleSubmit = () => {
-  
-    const currentPlayerLives = playerLives[currentPlayerId] || 0;
-    if (currentPlayerLives <= 0) return;
-    
-    if (selectedWords.length === 4) {
-      
-      
-      const submission = {
-        words: [...selectedWords],
-        time: currentTime,
-        timestamp: new Date().toISOString()
-      };
-      
-      setSubmissionHistory(prev => [...prev, submission]);
-      
-    
-      localStorage.setItem(`submissions-${roomId}`, JSON.stringify([...submissionHistory, submission]));
-      
-      socket.emit('submit_connection', { 
-        roomId, 
-        words: selectedWords,
-        submissionTime: currentTime
-      });
-    
-    }
-  };
-  
-  const handleShuffle = () => {
-   
-    const remainingWords = getRemainingWords();
-    
-    
-    const shuffledRemaining = [...remainingWords].sort(() => Math.random() - 0.5);
-    
-    
-    shuffledState.current = shuffledRemaining;
-    
-    
-    localStorage.setItem(`shuffle-${roomId}`, JSON.stringify(shuffledRemaining));
-    
-   
-    setWords(shuffledRemaining);
-    
-    const newSelectedWords = [];
-    shuffledRemaining.forEach(word => {
-      if (selectedWords.includes(word)) {
-        newSelectedWords.push(word);
-      }
-    });
-    
-    setSelectedWords(newSelectedWords);
-  };
-  
-  const getCurrentPlayerId = () => {
-    if (isGuest) {
-      return guestId;
-    }
-    return user?._id;
-  };
-  
- 
-  const renderCategoryBadges = (playerId) => {
-    const categories = completedCategories[playerId] || [];
-    
-    return (
-      <div className="category-badges">
-        {[0, 1, 2, 3].map(categoryIndex => (
-          <div 
-            key={categoryIndex}
-            className={`category-badge ${categories.includes(categoryIndex) ? 'completed' : 'incomplete'}`}
-            style={{ 
-              backgroundColor: categories.includes(categoryIndex) ? categoryColors[categoryIndex] : '#e0e0e0'
-            }}
-          />
-        ))}
-      </div>
-    );
-  };
-  
-  
-  const getRemainingWords = () => {
-    const foundWords = foundGroups.flatMap(group => group.words);
-    return words.filter(word => !foundWords.includes(word));
-  };
-  
-  
-  const hasLives = () => {
-    const lives = playerLives[currentPlayerId] || 0;
-    return lives > 0;
-  };
-  
-  
-  
-  const handleBackToLobby = async () => {
-   
-    setIsLeaving(true);
-    
-    try {
-      
-      const success = await leaveGame();
-      
-  
-      if (success) {
-        
-        navigate('/');
-      } else { 
-       
-        const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
-
-        localStorage.removeItem(`shuffle-${roomId}`);
-        localStorage.removeItem(`submissions-${roomId}`);
-        localStorage.removeItem(`timer-start-${roomId}`);
-
-        if (savedFoundGroups) {
-          localStorage.setItem(`foundGroups-${roomId}`, savedFoundGroups);
-        }
-        
-        navigate('/');
-      }
-    } catch (error) {
-      navigate('/');
-    } finally {
-      setIsLeaving(false);
-    }
-  };
-  
-  const handleDeselectAll = () => {
-    if (selectedWords.length > 0) {
-      setSelectedWords([]);
-    }
-  };
-  
-  useEffect(() => {
-    if (!socket) return;
-    
-    socket.on('game_completed', (data) => {
-      if (data.roomId === roomId) {
-        setIsTimerRunning(false);
-        localStorage.removeItem(`timer-start-${roomId}`);
-      }
-    });
-    
-    socket.on('player_completed', (data) => {
-      if (data.playerId === currentPlayerId) {
-        setIsTimerRunning(false);
-        localStorage.removeItem(`timer-start-${roomId}`);
-      }
-    });
-    
-    return () => {
-      socket.off('game_completed');
-      socket.off('player_completed');
-    };
-  }, [socket, roomId, currentPlayerId]);
-  
-  const handleTimeUpdate = (time) => {
-    setCurrentTime(time);
-  };
-  
-  useEffect(() => {
-    if (socket && roomId) {
-      socket.emit('get_game_state', { roomId });
-    }
-    
-    const savedFoundGroups = localStorage.getItem(`foundGroups-${roomId}`);
-    if (savedFoundGroups && foundGroups.length === 0) {
-      try {
-        setFoundGroups(JSON.parse(savedFoundGroups));
-      } catch (error) {
-        console.error("Error parsing");
-      }
-    }
-    
-    const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
-    if (savedSubmissions) {
-      try {
-        const parsedSubmissions = JSON.parse(savedSubmissions);
-        if (Array.isArray(parsedSubmissions)) {
-          setSubmissionHistory(parsedSubmissions);
-        }
-      } catch (error) {
-        console.error('Error parsing saved submissions:');
-      }
-    }
-  }, [roomId, socket, foundGroups.length]);
-  
-  const formatTime = (seconds) => {
-    if (!seconds && seconds !== 0) return '--:--';
-    
-    const minutes = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    const tenths = Math.floor((seconds % 1) * 10);
-    
-    return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
-  };
-  
-  useEffect(() => {
-    if (!socket) return;
-    
-    socket.on('game_state', (data) => {
-      if (data.roomId === roomId) {
-        
-        const currentPlayer = data.game.players.find(player => {
-          if (isGuest) {
-            return player.guestId === currentPlayerId;
-          } else {
-            return player.userId === currentPlayerId;
-          }
-        });
-        
-        if (currentPlayer && currentPlayer.submissions && currentPlayer.submissions.length > 0) {
-          const formattedSubmissions = currentPlayer.submissions.map(sub => ({
-            words: sub.words,
-            time: sub.elapsedSeconds || 0,
-            timestamp: sub.time,
-            result: sub.result,
-            categoryName: sub.categoryName,
-            oneAway: sub.oneAway
-          }));
-          
-          if (formattedSubmissions.some(sub => sub.time > 0)) {
-            setSubmissionHistory(formattedSubmissions);
-            localStorage.setItem(`submissions-${roomId}`, JSON.stringify(formattedSubmissions));
-          } else {
-            const savedSubmissions = localStorage.getItem(`submissions-${roomId}`);
-            if (savedSubmissions) {
-              try {
-                const parsedSubmissions = JSON.parse(savedSubmissions);
-                if (Array.isArray(parsedSubmissions) && parsedSubmissions.length > 0) {
-                  setSubmissionHistory(parsedSubmissions);
-                }
-              } catch (error) {
-                console.error('Error parsing saved submissions:', error);
-              }
-            }
-          }
-        }
-      }
-    });
-    
-    
-    return () => {
-      socket.off('game_state');
-    };
-  }, [socket, roomId, currentPlayerId, isGuest]);
-  
-  const getUnfoundCategories = () => {
-    if (!originalPuzzleRef.current) return [];
-    
-    const puzzle = originalPuzzleRef.current;
-    
-    const foundCategoryIndices = foundGroups.map(group => group.categoryIndex);
-    
-    return Array.from({ length: 4 }, (_, index) => {
-      if (!foundCategoryIndices.includes(index)) {
-        const connection = puzzle.connections[index];
-        return {
-          categoryIndex: index,
-          categoryName: puzzle.categories[index],
-          words: connection.map(wordIndex => puzzle.words[wordIndex]),
-          color: categoryColors[index]
-        };
-      }
-      return null;
-    }).filter(category => category !== null);
-  };
-  
-  if (isLeaving) {
-    return (
-      <div className="game-room-loading">
-        <h2>Leaving Game</h2>
-        <div className="loading-spinner"></div>
-        <p>Please wait while we clean up...</p>
-      </div>
-    );
+const shuffle = (a) => {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
   }
-  
-  if (!puzzle) {
-    return <div className="loading-puzzle">Loading puzzle...</div>;
-  }
-  
+  return b;
+};
+const sameSet = (a, b) => a.length === b.length && a.every((w) => b.includes(w));
+
+function Clock({ startedAt, endedAt }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (endedAt || !startedAt) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [startedAt, endedAt]);
+  const seconds = startedAt ? ((endedAt || now) - startedAt) / 1000 : 0;
+  return <div className="race-clock" aria-label="Time">{fmtTime(seconds)}</div>;
+}
+
+function PlayersPanel({ players }) {
+  const order = useMemo(() => [...players].sort((a, b) => {
+    const at = a.status === 'completed' ? a.timeTaken : null;
+    const bt = b.status === 'completed' ? b.timeTaken : null;
+    if (at != null || bt != null) return (at ?? Infinity) - (bt ?? Infinity);
+    return b.foundLevels.length - a.foundLevels.length;
+  }), [players]);
   return (
-    <div className="game-play-container">
-      <div className="game-header">
-        <GameTimer 
-          isRunning={isTimerRunning} 
-          roomId={roomId}
-          onTimeUpdate={handleTimeUpdate} 
-        />
-        <div className="player-stats">
-          {players.map((player, index) => {
-            const playerId = player.userId || player.guestId;
-            const isCurrentPlayer = playerId === getCurrentPlayerId();
-            
-            return (
-              <div key={index} className={`player-stat-card ${isCurrentPlayer ? 'current-player' : ''}`}>
-                <div className="player-name">
-                  {player.username}{isCurrentPlayer ? ' (You)' : ''}
-                </div>
-                <div className="player-lives">
-                  Lives: {playerLives[playerId] || 0}
-                </div>
-                {renderCategoryBadges(playerId)}
-              </div>
-            );
-          })}
-        </div>
+    <aside className="cr-card race-side" aria-label="Players">
+      <div className="cr-row-head race-side-head">
+        <h2 className="cr-section-title">Players</h2>
+        <span className="cr-label">Groups found</span>
       </div>
-      
-      <div className="found-groups">
-        {foundGroups.map((group, index) => (
-          <div 
-            key={index}
-            className="found-group"
-            style={{ backgroundColor: group.color }}
-          >
-            <div className="group-category">{group.categoryName}</div>
-            <div className="group-words">
-              {group.words.join(', ')}
+      <div>
+        {order.map((p) => {
+          let meta;
+          if (p.status === 'completed') meta = <b className="race-side-time">{fmtTime(p.timeTaken)}</b>;
+          else if (p.forfeited) meta = 'Left';
+          else if (p.status === 'out') meta = 'Out of lives';
+          else if (!p.connected) meta = 'Offline';
+          else meta = `${p.foundLevels.length}/4`;
+          return (
+            <div key={p.playerId} className={`cr-tr race-side-row${p.isYou ? ' cr-me' : ''}`}>
+              <div className="race-side-who">
+                <span className="cr-player">
+                  <Avatar name={p.username} color={p.color} />
+                  <b>{p.isYou ? 'You' : p.username}</b>
+                </span>
+                <Progress levels={p.foundLevels} />
+              </div>
+              <div className="race-side-meta cr-tnum">
+                <div>{meta}</div>
+                <Dots left={p.lives} small />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-      
-      <div className="word-grid-container">
-        {oneAwayMessage && (
-          <div className="one-away-overlay">
-            {oneAwayMessage}
+    </aside>
+  );
+}
+
+// The board, shared by multiplayer races and the daily challenge.
+//
+// onSubmit(words) must resolve to one of
+//   { type: 'correct', foundCount }            (the parent adds the group to foundGroups)
+//   { type: 'incorrect', oneAway, lives }
+//   { type: 'rejected', message }
+//   { type: 'error', message }
+const GamePlayUI = ({
+  label,
+  words,
+  foundGroups,
+  guesses = [],
+  lives,
+  startedAt,
+  endedAt = null,
+  locked = false,
+  onSubmit,
+  players = null,
+  footer = null,
+}) => {
+  const [order, setOrder] = useState(words);
+  const [selected, setSelected] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(false);
+  const [lift, setLift] = useState(false);
+  const wordsKey = words.join('|');
+
+  useEffect(() => {
+    setOrder(wordsKey ? wordsKey.split('|') : []);
+    setSelected([]);
+  }, [wordsKey]);
+
+  const foundWords = useMemo(() => foundGroups.flatMap((g) => g.words), [foundGroups]);
+  const remaining = order.filter((w) => !foundWords.includes(w));
+  const canPlay = !locked && lives > 0 && foundGroups.length < 4;
+
+  useEffect(() => {
+    setSelected((sel) => (sel.some((w) => foundWords.includes(w)) ? sel.filter((w) => !foundWords.includes(w)) : sel));
+  }, [foundWords]);
+
+  const toggle = (w) => {
+    if (!canPlay || busy) return;
+    setSelected((sel) => (sel.includes(w) ? sel.filter((x) => x !== w) : sel.length < 4 ? [...sel, w] : sel));
+  };
+
+  const submit = useCallback(async () => {
+    if (!canPlay || busy || selected.length !== 4) return;
+    if (guesses.some((g) => sameSet(g, selected))) {
+      toast('Already guessed!');
+      return;
+    }
+    setBusy(true);
+    setLift(true);
+    const [res] = await Promise.all([onSubmit(selected), new Promise((r) => setTimeout(r, 380))]);
+    setLift(false);
+    setBusy(false);
+    if (!res) return;
+    if (res.type === 'correct') {
+      setSelected([]);
+      if (res.foundCount >= 4) toast('Puzzle Solved!');
+    } else if (res.type === 'incorrect') {
+      setShake(false);
+      requestAnimationFrame(() => setShake(true));
+      if (res.lives === 0) toast('Out of Lives');
+      else toast(res.oneAway ? 'One away!' : 'Not quite');
+    } else if (res.message) {
+      toast(res.message, { error: res.type === 'error' });
+    }
+  }, [canPlay, busy, selected, guesses, onSubmit]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Enter' || e.repeat) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (t && t.tagName === 'BUTTON' && !t.classList.contains('cr-tile')) return;
+      e.preventDefault();
+      submit();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [submit]);
+
+  const shuffleBoard = () => {
+    const rest = shuffle(remaining);
+    setOrder([...order.filter((w) => foundWords.includes(w)), ...rest]);
+  };
+
+  return (
+    <div className="cr-page">
+      <div className={`race${players ? '' : ' race-solo'}`}>
+        <section className="race-board" aria-label="Board">
+          <div className="race-head">
+            <div className="cr-label">{label}</div>
+            <Clock startedAt={startedAt} endedAt={endedAt} />
           </div>
-        )}
-        
-        {!hasLives() && (
-          <div className="unfound-categories">
-            <h3>Missed Categories:</h3>
-            {getUnfoundCategories().map((group, index) => (
-              <div 
-                key={index}
-                className="found-group"
-                style={{ backgroundColor: group.color }}
-              >
-                <div className="group-category">{group.categoryName}</div>
-                <div className="group-words">
-                  {group.words.join(', ')}
-                </div>
+          <p className="race-hint">Select 4 words that you think belong together</p>
+          <div className="race-grid">
+            {foundGroups.map((g) => (
+              <div key={g.level} className="cr-solved" style={{ background: CAT[g.level] }}>
+                <b>{g.categoryName}</b>
+                <span>{g.words.join(', ')}</span>
               </div>
             ))}
-          </div>
-        )}
-        
-        {hasLives() && (
-          <div 
-            ref={wordGridRef}
-            className={`word-grid ${isShaking ? 'shake' : ''}`}
-          >
-            {getRemainingWords().map((word, index) => (
-              <div 
-                key={index}
-                className={`word-card ${selectedWords.includes(word) ? 'selected' : ''}`}
-                onClick={() => handleWordClick(word)}
+            {remaining.length > 0 && (
+              <div
+                className={`cr-tiles${shake ? ' shake' : ''}`}
+                onAnimationEnd={(e) => { if (e.target === e.currentTarget) setShake(false); }}
               >
-                {word}
+                {remaining.map((w) => {
+                  const idx = selected.indexOf(w);
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      className={`cr-tile${w.length > 7 ? ' long' : ''}${lift && idx !== -1 ? ' lift' : ''}`}
+                      style={lift && idx !== -1 ? { animationDelay: `${idx * 60}ms` } : undefined}
+                      aria-pressed={idx !== -1}
+                      disabled={!canPlay}
+                      onClick={() => toggle(w)}
+                    >
+                      {w}
+                    </button>
+                  );
+                })}
               </div>
-            ))}
+            )}
           </div>
-        )}
+          <div className="race-mistakes">
+            <span>Mistakes remaining:</span>
+            <Dots left={lives} />
+          </div>
+          {footer || (
+            <div className="race-controls">
+              <button type="button" className="cr-btn" onClick={shuffleBoard} disabled={!canPlay}>Shuffle</button>
+              <button type="button" className="cr-btn" onClick={() => setSelected([])} disabled={!canPlay || selected.length === 0}>
+                Deselect All
+              </button>
+              <button type="button" className="cr-btn solid" onClick={submit} disabled={!canPlay || busy || selected.length !== 4}>
+                Submit
+              </button>
+            </div>
+          )}
+        </section>
+        {players && <PlayersPanel players={players} />}
       </div>
-      
-      <div className="game-instructions">
-        <p>Select 4 words that you think belong together</p>
-      </div>
-      
-      <div className="game-controls">
-        <button 
-          className="shuffle-button"
-          onClick={handleShuffle}
-        >
-          Shuffle
-        </button>
-        
-        <button 
-          className={`deselect-button ${selectedWords.length > 0 ? 'active' : 'disabled'}`}
-          onClick={handleDeselectAll}
-          disabled={selectedWords.length === 0}
-        >
-          Deselect All
-        </button>
-        
-        <button 
-          className={`submit-button ${selectedWords.length === 4 && hasLives() ? 'active' : 'disabled'}`}
-          onClick={handleSubmit}
-          disabled={selectedWords.length !== 4 || !hasLives()}
-        >
-          Submit
-        </button>
-      </div>
-      
-      {!hasLives() && (
-        <div className="no-lives-message">
-          You have no lives left! Watch the status of other players or return to the lobby.
-        </div>
-      )}
-      
-      {isPlayerDone && (
-        <button 
-          className="back-to-lobby-button"
-          onClick={handleBackToLobby}
-        >
-          Back to Lobby
-        </button>
-      )}
-      
-      {submissionHistory.length > 0 && (
-        <div className="submission-history">
-          <h3>Submission History</h3>
-          <ul>
-            {submissionHistory.map((submission, index) => (
-              <li key={index} className={`submission-item ${submission.result || 'pending'}`}>
-                <div className="submission-time">
-                  {formatTime(submission.time)}
-                </div>
-                <div className="submission-words">
-                  {submission.words.join(', ')}
-                </div>
-                <div className="submission-result">
-                  {submission.result === 'correct' ? 
-                    `✓ ${submission.categoryName}` : 
-                    submission.result === 'incorrect' ? 
-                      (submission.oneAway ? '× (one away!)' : '×') : 
-                      '...'}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 };
 
-export default GamePlayUI; 
+export default GamePlayUI;

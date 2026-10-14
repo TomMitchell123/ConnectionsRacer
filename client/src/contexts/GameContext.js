@@ -1,374 +1,189 @@
-import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { createContext, useState, useEffect, useContext, useRef, useCallback } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 import { startPingService } from '../utils/pingService';
+import { toast } from '../components/Toast';
 
 const GameContext = createContext();
 
 export const useGame = () => useContext(GameContext);
 
+const SERVER_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
+
+const readStoredGame = () => {
+  try {
+    const raw = sessionStorage.getItem('currentGame');
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed.roomId === 'string' ? { roomId: parsed.roomId, status: parsed.status || null } : null;
+  } catch (_) {
+    return null;
+  }
+};
+
 export const GameProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
-  const [currentGame, setCurrentGame] = useState(null);
+  const [authed, setAuthed] = useState(false);
+  const [currentGame, setCurrentGameState] = useState(readStoredGame);
   const [publicGames, setPublicGames] = useState([]);
-  const [searching, setSearching] = useState(false);
-  const { user, token, isGuest, guestId, checkIsAuthenticated } = useAuth();
+  const { token, isGuest, guestId } = useAuth();
   const navigate = useNavigate();
-  const [isProcessingGameAction, setIsProcessingGameAction] = useState(false);
-  const [gameOperationInProgress, setGameOperationInProgress] = useState(false);
-  const gameOperationQueue = useRef([]);
+  const location = useLocation();
+  const pathRef = useRef(location.pathname);
+  pathRef.current = location.pathname;
+  // useNavigate() is not stable across route changes, so the socket effect reads it through a ref
+  // instead of depending on it (otherwise every navigation would reconnect the socket).
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+
+  // currentGame is { roomId, status } for the room this player is in, or null.
+  const setCurrentGame = useCallback((game) => {
+    const next = game && game.roomId ? { roomId: game.roomId, status: game.status || null } : null;
+    setCurrentGameState(next);
+    try {
+      if (next) sessionStorage.setItem('currentGame', JSON.stringify(next));
+      else sessionStorage.removeItem('currentGame');
+    } catch (_) { /* storage unavailable */ }
+  }, []);
+
+  const clearCurrentGame = useCallback(() => setCurrentGame(null), [setCurrentGame]);
 
   useEffect(() => {
-    if (!checkIsAuthenticated()) {
-      return;
-    }
+    const credentials = token ? { token } : (isGuest && guestId ? { isGuest: true, guestId } : null);
+    if (!credentials) return undefined;
 
-    const newSocket = io(process.env.REACT_APP_API_URL || 'http://localhost:5001', {
+    const s = io(SERVER_URL, {
       transports: ['websocket', 'polling'],
-      autoConnect: true,
       reconnection: true,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
-      path: '/socket.io/'
+      path: '/socket.io/',
     });
 
-    newSocket.on('connect', () => {
+    // 'connect' fires on every reconnect too, so authentication is always redone. Pages that hold a
+    // room re-join it when `authed` turns true again.
+    s.on('connect', () => {
       setConnected(true);
-      
-      if (token) {
-        newSocket.emit('authenticate', { token });
-      } else if (isGuest && guestId) {
-        newSocket.emit('authenticate', { isGuest: true, guestId });
-      } else {
-        console.log('No authentication credentials available');
-      }
+      s.emit('authenticate', credentials);
     });
-
-    newSocket.on('reconnect', () => {
-      if (token) {
-        newSocket.emit('authenticate', { token });
-      } else if (isGuest && guestId) {
-        newSocket.emit('authenticate', { isGuest: true, guestId });
-      }
-      
-      if (currentGame && currentGame.roomId) {
-        setTimeout(() => {
-          newSocket.emit('rejoin_room', { 
-            roomId: currentGame.roomId,
-            guestId: isGuest ? guestId : null 
-          });
-        }, 1000);
-      }
-      
-      setTimeout(() => {
-        newSocket.emit('get_public_games');
-      }, 1500);
+    s.on('disconnect', () => { setConnected(false); setAuthed(false); });
+    s.on('connect_error', () => setConnected(false));
+    s.on('authenticated', () => {
+      setAuthed(true);
+      s.emit('get_public_games');
     });
-
-    newSocket.on('disconnect', () => {
-      setConnected(false);
+    s.on('auth_error', (data) => {
+      setAuthed(false);
+      toast((data && data.message) || 'Could not sign in to the game server', { error: true });
     });
-
-    newSocket.on('connect_error', (error) => {
-      setConnected(false);
-    });
-
-    newSocket.on('authenticated', (data) => {
-      console.log('Authentication successful:', data);
-    });
-
-    newSocket.on('auth_error', (error) => {
-      console.error('Authentication error:', error);
-      alert(`Authentication error: ${error.message}`);
-    });
-
-    newSocket.on('room_created', (data) => {
-      setCurrentGameWithStorage(data.game);
-      navigate(`/game/${data.roomId}`);
-    });
-
-    newSocket.on('room_joined', (data) => {
-      setCurrentGameWithStorage(data.game);
-      navigate(`/game/${data.roomId}`);
-    });
-
-    newSocket.on('game_error', (data) => {
-      console.error('Game error:');
-      alert(data.message);
-      
-      if (data.gameId) {
-        const storedGame = sessionStorage.getItem('currentGame');
-        if (storedGame) {
-          try {
-            const parsedGame = JSON.parse(storedGame);
-            if (parsedGame.roomId === data.gameId) {
-              if (window.confirm('Return to your existing game?')) {
-                returnToActiveGame();
-              }
-            }
-          } catch (e) {
-            console.error('Error parsing stored game:');
-          }
-        }
-      }
-    });
-
-    newSocket.on('public_games', (games) => {
-      setPublicGames(games);
-    });
-
-    newSocket.on('forced_disconnect', (data) => {
-      alert(data.message);
-      
-      setCurrentGameWithStorage(null);
-      
-      navigate('/');
-      
-      newSocket.connect();
-    });
-
-    newSocket.on('player_left', (data) => {
-      
-      const currentUserId = isGuest ? guestId : user?._id;
-      const playerId = data.playerId;
-      
-      if (currentUserId === playerId && currentGame) {
-        setCurrentGameWithStorage(null);
-      } else if (currentGame && currentGame.roomId === data.game.roomId) {
-        setCurrentGameWithStorage(data.game);
-      }
-    });
-
-    setSocket(newSocket);
-
-    return () => {
-      if (newSocket) {
-        newSocket.disconnect();
-      }
+    const onRoom = (data) => {
+      if (!data || !data.roomId) return;
+      setCurrentGame({ roomId: data.roomId, status: data.game && data.game.status });
+      if (pathRef.current !== `/game/${data.roomId}`) navigateRef.current(`/game/${data.roomId}`);
     };
-  }, [token, isGuest, guestId, checkIsAuthenticated, navigate]);
+    s.on('room_created', onRoom);
+    s.on('room_joined', onRoom);
+    s.on('reconnected_to_game', (data) => {
+      if (data && data.roomId) setCurrentGame({ roomId: data.roomId, status: data.game && data.game.status });
+    });
+    s.on('game_error', (data) => {
+      const message = (data && data.message) || 'Something went wrong';
+      if (data && data.code === 'ALREADY_IN_GAME' && data.roomId) setCurrentGame({ roomId: data.roomId });
+      toast(message, { error: true });
+    });
+    s.on('public_games', (games) => setPublicGames(Array.isArray(games) ? games : []));
 
-  useEffect(() => {
-    if (socket && connected) {
-      const handlePublicGamesUpdate = (data) => {
-        setPublicGames(data.games || []);
-      };
-      
-      socket.on('public_games_update', handlePublicGamesUpdate);
-      
-      return () => {
-        socket.off('public_games_update', handlePublicGamesUpdate);
-      };
+    setSocket(s);
+    return () => {
+      s.removeAllListeners();
+      s.disconnect();
+      setSocket(null);
+      setConnected(false);
+      setAuthed(false);
+    };
+  }, [token, isGuest, guestId, setCurrentGame]);
+
+  // Keep the free-tier backend awake.
+  useEffect(() => startPingService(), []);
+
+  const ready = useCallback(() => {
+    if (!socket || !connected || !authed) {
+      toast('Not connected to the game server yet. Try again in a moment.', { error: true });
+      return false;
     }
-  }, [socket, connected]);
+    return true;
+  }, [socket, connected, authed]);
 
-  useEffect(() => {
-    if (socket && connected) {
-      // Set up a ping interval
-      const pingInterval = setInterval(() => {
-        socket.emit('client_ping', { timestamp: new Date().toISOString() });
-      }, 4 * 60 * 1000); // 4 minutes
-      
-      // Handle pong response
-      const handlePong = (data) => {
-        console.log('Received pong from server:', data.timestamp);
-      };
-      
-      socket.on('server_pong', handlePong);
-      
-      return () => {
-        clearInterval(pingInterval);
-        socket.off('server_pong', handlePong);
-      };
-    }
-  }, [socket, connected]);
+  const checkActiveGame = useCallback(() => currentGame !== null, [currentGame]);
 
-  const checkActiveGame = () => {
-    return currentGame !== null;
-  };
-
-  const returnToActiveGame = () => {
+  const returnToActiveGame = useCallback(() => {
     if (currentGame && currentGame.roomId) {
       navigate(`/game/${currentGame.roomId}`);
       return true;
     }
     return false;
-  };
+  }, [currentGame, navigate]);
 
-  const createGame = (options) => {
-    if (checkActiveGame()) {
-      if (window.confirm('You are already in a game. Return to that game?')) {
-        returnToActiveGame();
-        return;
-      }
-      alert('You must leave your current game before creating a new one.');
-      return;
-    }
+  const createGame = useCallback((options = {}) => {
+    if (!ready()) return;
+    socket.emit('create_room', { isPublic: options.isPublic !== false, isRated: !!options.isRated });
+  }, [ready, socket]);
 
-    if (!socket || !connected) {
-      alert('Not connected to server, please refresh the page and try again.');
-      return;
-    }
-
-    try {
-      if (isGuest) {
-        options.guestOnly = true;
-      }
-      
-      socket.emit('create_room', options);
-    } catch (error) {
-      console.error('Error creating game:');
-    }
-  };
-
-  const processGameOperationQueue = () => {
-    if (gameOperationQueue.current.length > 0 && !gameOperationInProgress) {
-      setGameOperationInProgress(true);
-      const nextOperation = gameOperationQueue.current.shift();
-      nextOperation().finally(() => {
-        setGameOperationInProgress(false);
-        setTimeout(processGameOperationQueue, 800);
-      });
-    }
-  };
-
-  const queueGameOperation = (operation) => {
+  // Resolves true once the room is joined (the context navigates there), false on error or timeout.
+  const joinGame = useCallback((roomId) => {
+    const code = String(roomId || '').trim().toUpperCase();
+    if (!code) return Promise.resolve(false);
+    if (!ready()) return Promise.resolve(false);
     return new Promise((resolve) => {
-      gameOperationQueue.current.push(async () => {
-        try {
-          const result = await operation();
-          resolve(result);
-        } catch (error) {
-          console.error("Game operation failed:");
-          resolve(false);
-        }
-      });
-      
-      processGameOperationQueue();
+      let timer = null;
+      const done = (ok) => {
+        clearTimeout(timer);
+        socket.off('room_joined', onJoined);
+        socket.off('game_error', onError);
+        resolve(ok);
+      };
+      const onJoined = (data) => { if (data && data.roomId === code) done(true); };
+      const onError = () => done(false);
+      socket.on('room_joined', onJoined);
+      socket.on('game_error', onError);
+      timer = setTimeout(() => done(false), 8000);
+      socket.emit('join_room', { roomId: code });
     });
-  };
+  }, [ready, socket]);
 
-  const joinGame = (roomId) => {
-    return queueGameOperation(async () => {
-      if (!socket || !connected) {
-        alert('Not connected to server, please refresh the page and try again.');
-        return Promise.resolve(false);
-      }
+  const leaveGame = useCallback((roomId) => {
+    const id = roomId || (currentGame && currentGame.roomId);
+    if (socket && id) socket.emit('leave_room', { roomId: id });
+    setCurrentGame(null);
+    return Promise.resolve(true);
+  }, [socket, currentGame, setCurrentGame]);
 
-      // Check if user is already in a game
-      if (currentGame && currentGame.roomId !== roomId) {
-        alert('You are already in a game. Please leave your current game before joining another one.');
-        return Promise.resolve(false);
-      }
+  const playAgain = useCallback((roomId) => {
+    if (!ready()) return;
+    socket.emit('play_again', { roomId });
+  }, [ready, socket]);
 
-      setIsProcessingGameAction(true);
-      
-      return new Promise((resolve) => {
-        const handleGameError = (data) => {
-          alert(data.message);
-          setIsProcessingGameAction(false);
-          socket.off('game_error', handleGameError);
-          socket.off('room_joined', handleRoomJoined);
-          resolve(false);
-        };
-        
-        const handleRoomJoined = (data) => {
-          setIsProcessingGameAction(false);
-          socket.off('game_error', handleGameError);
-          socket.off('room_joined', handleRoomJoined);
-          resolve(true);
-        };
-        
-        socket.on('game_error', handleGameError);
-        socket.on('room_joined', handleRoomJoined);
-        
-        socket.emit('join_room', { roomId });
-        
-        setTimeout(() => {
-          socket.off('game_error', handleGameError);
-          socket.off('room_joined', handleRoomJoined);
-          setIsProcessingGameAction(false);
-          resolve(false);
-        }, 5000);
-      });
-    });
-  };
-
-  const fetchPublicGames = () => {
-    if (socket && connected) {
-      socket.emit('get_public_games');
-    }
-  };
-
-  const leaveGame = () => {
-    return queueGameOperation(async () => {
-      return new Promise((resolve) => {
-        setTimeout(() => {
-          
-          setCurrentGameWithStorage(null);
-          
-          socket.emit('leave_room', { roomId: currentGame.roomId });
-          
-          setTimeout(() => {
-            setIsProcessingGameAction(false);
-          }, 1000);
-          
-          resolve(true);
-        }, 2000);
-      });
-    });
-  };
-
-  const setCurrentGameWithStorage = (game) => {
-    setCurrentGame(game);
-    if (game) {
-      sessionStorage.setItem('currentGame', JSON.stringify(game));
-    } else {
-      sessionStorage.removeItem('currentGame');
-    }
-  };
-
-  useEffect(() => {
-    const storedGame = sessionStorage.getItem('currentGame');
-    if (storedGame) {
-      try {
-        setCurrentGame(JSON.parse(storedGame));
-      } catch (e) {
-        console.error('Error parsing stored game:');
-        sessionStorage.removeItem('currentGame');
-      }
-    }
-  }, []);
-
-  // Start the ping service when the component mounts
-  useEffect(() => {
-    const stopPingService = startPingService();
-    
-    // Clean up when the component unmounts
-    return () => {
-      stopPingService();
-    };
-  }, []);
+  const fetchPublicGames = useCallback(() => {
+    if (socket && connected) socket.emit('get_public_games');
+  }, [socket, connected]);
 
   const value = {
     socket,
     connected,
+    authed,
     currentGame,
     publicGames,
-    searching,
     createGame,
     joinGame,
-    fetchPublicGames,
     leaveGame,
+    playAgain,
+    fetchPublicGames,
     checkActiveGame,
-    returnToActiveGame
+    returnToActiveGame,
+    setCurrentGame,
+    clearCurrentGame,
   };
-  
-  return (
-    <GameContext.Provider value={value}>
-      {children}
-    </GameContext.Provider>
-  );
-}; 
+
+  return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
+};
