@@ -1,4 +1,6 @@
-import { formatDuration, formatLongDate, guestName, initial, solveRate } from './utils/format';
+import { createHash } from 'crypto';
+import { formatDuration, formatLongDate, guestNameFromDigest, initial, solveRate } from './utils/format';
+const { guestName: serverGuestName } = require('../../server/utils/identity');
 
 test('formats durations as m:ss', () => {
   expect(formatDuration(0)).toBe('0:00');
@@ -11,7 +13,9 @@ test('reads daily dates as calendar dates', () => {
 });
 
 test('guest names match the server format', () => {
-  expect(guestName('abcdef123')).toBe('Guest_abcdef');
+  const id = 'guest_1791954697315_5q34008p';
+  const digest = createHash('sha256').update(id).digest();
+  expect(guestNameFromDigest(digest)).toBe(serverGuestName(id));
 });
 
 test('solve rate and initials', () => {

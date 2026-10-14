@@ -43,7 +43,12 @@ const Navbar = () => {
 
   const loggedIn = !!token;
   const guest = !loggedIn && isGuest;
-  const guestLabel = guestName(guestId);
+  const [guestLabel, setGuestLabel] = useState('Guest');
+  useEffect(() => {
+    let live = true;
+    guestName(guestId).then((name) => { if (live) setGuestLabel(name); }).catch(() => {});
+    return () => { live = false; };
+  }, [guestId]);
   const showLogin = !loggedIn && path !== '/login';
   const hasChip = (loggedIn && user) || guest;
 

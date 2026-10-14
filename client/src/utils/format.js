@@ -15,9 +15,17 @@ export function initial(name = '') {
   return (name.trim().charAt(0) || '?').toUpperCase();
 }
 
-// Same format the server uses for guest players.
-export function guestName(guestId) {
-  return guestId ? `Guest_${guestId.substring(0, 6)}` : 'Guest';
+// Guest display names come from a hash of the guest id, the same way the server derives them
+// (server/utils/identity.js), so the header matches what other players see.
+export function guestNameFromDigest(bytes) {
+  const n = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+  return `Guest_${n.toString(36).padStart(6, '0').slice(-6)}`;
+}
+
+export async function guestName(guestId) {
+  if (!guestId || !window.crypto?.subtle) return 'Guest';
+  const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(guestId)));
+  return guestNameFromDigest(new Uint8Array(digest));
 }
 
 // "Tuesday, October 13" from a YYYY-MM-DD string (read as a calendar date, not UTC).
