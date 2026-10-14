@@ -1,0 +1,610 @@
+<meta charset="utf-8">
+<title>Connections Racer</title>
+<style>
+/* Layout: a single centered column (max 1040px). Header bar, then one working surface per screen. The race screen puts the board left and the players panel right; on phones the panel moves above the board. */
+:root {
+  --bg: #f6f6f2;
+  --surface: #ffffff;
+  --bg-2: #efefe9;
+  --text: #121212;
+  --text-2: #5a5a57;
+  --text-3: #8b8b86;
+  --line: #e2e2dc;
+  --tile: #efefe6;
+  --tile-text: #121212;
+  --tile-sel: #5a594e;
+  --tile-sel-text: #ffffff;
+  --btn-solid: #121212;
+  --btn-solid-text: #ffffff;
+  --good: #1a7f37;
+  --bad: #c4314b;
+  --c1: #f9df6d;
+  --c2: #a0c35a;
+  --c3: #b0c4ef;
+  --c4: #ba81c5;
+  --cat-text: #121212;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111113; --surface: #19191c; --bg-2: #222225; --text: #f2f2f0; --text-2: #b4b4ae; --text-3: #7e7e79; --line: #2e2e31;
+    --tile: #3a3a3c; --tile-text: #f2f2f0; --tile-sel: #e3e2d8; --tile-sel-text: #121212;
+    --btn-solid: #f2f2f0; --btn-solid-text: #121212; --good: #4ac26b; --bad: #ff6b81;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111113; --surface: #19191c; --bg-2: #222225; --text: #f2f2f0; --text-2: #b4b4ae; --text-3: #7e7e79; --line: #2e2e31;
+  --tile: #3a3a3c; --tile-text: #f2f2f0; --tile-sel: #e3e2d8; --tile-sel-text: #121212;
+  --btn-solid: #f2f2f0; --btn-solid-text: #121212; --good: #4ac26b; --bad: #ff6b81;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.tnum { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+
+/* header */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar-in { max-width: 1040px; margin: 0 auto; padding: 0 20px; height: 60px; display: flex; align-items: center; gap: 28px; }
+.brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
+.glyph { display: grid; grid-template-columns: 9px 9px; gap: 2px; }
+.glyph i { width: 9px; height: 9px; border-radius: 2px; }
+.glyph i:nth-child(1) { background: var(--c1); } .glyph i:nth-child(2) { background: var(--c2); } .glyph i:nth-child(3) { background: var(--c3); } .glyph i:nth-child(4) { background: var(--c4); }
+.nav { display: flex; gap: 4px; }
+.nav button { height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font-weight: 500; color: var(--text-2); }
+.nav button:hover { color: var(--text); }
+.nav button[aria-current="page"] { color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+.bar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.user { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 4px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
+.user b { font-weight: 600; font-size: 14px; }
+.user span { font-size: 13px; color: var(--text-3); }
+.icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; color: var(--text-2); }
+
+/* shared */
+.page { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 28px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.card-pad { padding: 20px; }
+.title { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+.section-title { font-size: 17px; font-weight: 700; }
+.row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.btn { height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid var(--text); background: transparent; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.btn.solid { background: var(--btn-solid); color: var(--btn-solid-text); border-color: var(--btn-solid); }
+.btn.sm { height: 34px; padding: 0 14px; font-size: 14px; border-radius: 17px; }
+.btn:disabled { opacity: .4; cursor: default; }
+.av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--cat-text); flex: none; }
+.label { font-size: 13px; color: var(--text-2); }
+.stat b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 13px; color: var(--text-2); }
+
+/* tables: one grid template per table, header and rows share it */
+.table { width: 100%; }
+.tr { display: grid; align-items: center; gap: 16px; padding: 0 20px; min-height: 56px; border-top: 1px solid var(--line); }
+.tr:first-child { border-top: 0; }
+.tr.th { min-height: 40px; font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.tr .r { text-align: right; justify-self: end; }
+.tr.me { background: var(--bg); }
+.player { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.player b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: var(--bg-2); color: var(--text-2); justify-self: start; }
+.pill.rated { background: var(--text); color: var(--bg); }
+
+/* home */
+.hello h1 { font-size: 32px; font-weight: 700; letter-spacing: -.02em; }
+.hello p { margin-top: 4px; font-size: 17px; color: var(--text-2); }
+.daily { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px; padding: 20px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.daily-left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.daily-mark { display: grid; grid-template-columns: repeat(2, 18px); gap: 3px; flex: none; }
+.daily-mark i { width: 18px; height: 18px; border-radius: 4px; }
+.daily h2 { font-size: 19px; font-weight: 700; }
+.daily .meta { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--text-2); margin-top: 2px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.two .card { display: grid; gap: 16px; align-content: start; }
+.checks { display: flex; gap: 20px; flex-wrap: wrap; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--text); margin: 0; }
+.field { display: flex; gap: 10px; }
+.input { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; background: var(--surface); font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
+.input::placeholder { letter-spacing: 0; text-transform: none; color: var(--text-3); }
+.games .tr { grid-template-columns: minmax(0, 1fr) 72px 96px 104px 76px; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.step { padding: 20px; display: grid; gap: 6px; align-content: start; }
+.step .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--cat-text); margin-bottom: 6px; }
+.step h3 { font-size: 16px; font-weight: 700; }
+.step p { font-size: 14px; color: var(--text-2); }
+
+/* lobby */
+.lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.code { font-size: 48px; font-weight: 700; letter-spacing: .14em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.lobby .card-pad { display: grid; gap: 16px; }
+.players .tr { grid-template-columns: minmax(0, 1fr) auto; }
+.ready { font-size: 13px; font-weight: 600; color: var(--text-3); }
+.ready.yes { color: var(--good); }
+.empty-seat { color: var(--text-3); }
+.empty-seat .av { background: none; border: 1.5px dashed var(--line); }
+
+/* countdown */
+.count-wrap { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.count { font-size: 120px; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; animation: tick .9s ease-out; }
+@keyframes tick { from { transform: scale(1.25); opacity: 0; } 30% { opacity: 1; } }
+
+/* race */
+.race { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
+.board-col { max-width: 640px; width: 100%; justify-self: center; display: grid; gap: 16px; }
+.race-head { display: flex; justify-content: space-between; align-items: end; }
+.clock { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; line-height: 1; }
+.hint { text-align: center; color: var(--text-2); font-size: 15px; }
+.board { display: grid; gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tile { height: 80px; border: 0; border-radius: 8px; background: var(--tile); color: var(--tile-text); font-weight: 700; font-size: 16px; text-transform: uppercase; padding: 4px; line-height: 1.15; user-select: none; overflow-wrap: anywhere; transition: background .1s, transform .08s; }
+.tile.long { font-size: 13px; }
+.tile[aria-pressed="true"] { background: var(--tile-sel); color: var(--tile-sel-text); }
+.tile:active { transform: scale(.97); }
+.tile.lift { animation: lift .3s; }
+@keyframes lift { 45% { transform: translateY(-8px); } }
+.tiles.shake { animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.solved { height: 80px; border-radius: 8px; display: grid; place-content: center; text-align: center; color: var(--cat-text); animation: reveal .35s ease-out; }
+.solved b { font-size: 16px; font-weight: 700; text-transform: uppercase; }
+.solved span { font-size: 15px; text-transform: uppercase; }
+@keyframes reveal { from { transform: scale(.97); opacity: .5; } }
+.mistakes { display: flex; justify-content: center; align-items: center; gap: 10px; color: var(--text-2); font-size: 15px; }
+.dots { display: inline-flex; gap: 6px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--tile-sel); }
+.dots i.used { background: var(--tile); }
+.dots.sm { gap: 4px; }
+.dots.sm i { width: 8px; height: 8px; }
+.controls { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.side { position: sticky; top: 84px; }
+.side .tr { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px; min-height: 0; align-items: center; }
+.prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 6px; }
+.prog i { height: 8px; border-radius: 2px; background: var(--tile); transition: background .25s; }
+.side .player { flex-wrap: wrap; }
+.side-meta { text-align: right; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.toast { position: fixed; left: 50%; top: 80px; transform: translateX(-50%); background: var(--btn-solid); color: var(--btn-solid-text); padding: 10px 16px; border-radius: 6px; font-weight: 600; font-size: 14px; z-index: 40; pointer-events: none; animation: toast 1.6s forwards; }
+@keyframes toast { 0% { opacity: 0; } 10%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* results */
+.results-top { display: grid; gap: 6px; }
+.stats4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+.stats4 .stat { padding: 16px 20px; border-left: 1px solid var(--line); }
+.stats4 .stat:first-child { border-left: 0; }
+.up { color: var(--good); } .down { color: var(--bad); }
+.standings .tr { grid-template-columns: 48px minmax(0, 1fr) 96px 88px 72px; }
+.res-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.history { display: grid; gap: 6px; justify-content: start; }
+.history .g { display: grid; grid-template-columns: repeat(4, 22px); gap: 4px; }
+.history .g i { height: 22px; border-radius: 4px; }
+.missed { display: grid; gap: 8px; }
+.missed div { padding: 10px 14px; border-radius: 8px; color: var(--cat-text); }
+.missed b { display: block; text-transform: uppercase; font-size: 13px; }
+.missed span { font-size: 13px; text-transform: uppercase; }
+
+/* leaderboard */
+.lb .tr { grid-template-columns: 56px minmax(0, 1fr) 88px 88px 104px; }
+
+.note { max-width: 1040px; margin: 0 auto; padding: 0 20px 32px; font-size: 12px; color: var(--text-3); }
+
+@media (max-width: 860px) {
+  .race { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .side { position: static; order: -1; }
+  .lobby, .res-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .bar-in { padding: 0 16px; gap: 12px; }
+  .nav { display: none; }
+  .user span { display: none; }
+  .page { padding: 20px 16px 48px; gap: 20px; }
+  .daily { grid-template-columns: minmax(0, 1fr); }
+  .two, .steps { grid-template-columns: minmax(0, 1fr); }
+  .games .tr { grid-template-columns: minmax(0, 1fr) 56px 76px; }
+  .games .tr > :nth-child(3), .games .tr > :nth-child(4) { display: none; }
+  .tiles, .board { gap: 6px; }
+  .tile, .solved { height: 68px; }
+  .tile { font-size: 13px; }
+  .tile.long { font-size: 10.5px; }
+  .solved b { font-size: 14px; } .solved span { font-size: 12px; }
+  .stats4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats4 .stat:nth-child(3) { border-left: 0; }
+  .stats4 .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .standings .tr { grid-template-columns: 36px minmax(0, 1fr) 72px; }
+  .standings .tr > :nth-child(3), .standings .tr > :nth-child(5) { display: none; }
+  .lb .tr { grid-template-columns: 40px minmax(0, 1fr) 64px 72px; }
+  .lb .tr > :nth-child(4) { display: none; }
+  .code { font-size: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+</style>
+
+<header class="bar">
+  <div class="bar-in">
+    <button class="brand" id="brand"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Connections Racer</button>
+    <nav class="nav" id="nav">
+      <button data-go="home">Home</button>
+      <button data-go="daily">Daily</button>
+      <button data-go="leaderboard">Leaderboard</button>
+    </nav>
+    <div class="bar-right">
+      <button class="icon-btn" id="theme" aria-label="Switch light or dark mode" title="Switch light or dark mode">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg>
+      </button>
+      <button class="user" aria-label="Your profile"><span class="av" style="background:var(--c3)">T</span><b>tom</b><span class="tnum">1487</span></button>
+    </div>
+  </div>
+</header>
+<main id="app"></main>
+<p class="note">Prototype with simulated opponents. Puzzles are written for this mockup.</p>
+
+<script>
+(() => {
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const CAT = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const fmt = (ms) => { const t = Math.max(0, ms) / 1000, m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; };
+const av = (p) => `<span class="av" style="background:${p.color}">${esc(p.name[0].toUpperCase())}</span>`;
+const dots = (left, cls = '') => `<span class="dots ${cls}" aria-label="${left} mistakes remaining">${[0, 1, 2, 3].map(i => `<i class="${i < left ? '' : 'used'}"></i>`).join('')}</span>`;
+const prog = (solved) => `<div class="prog">${[0, 1, 2, 3].map(i => `<i style="${solved[i] != null ? `background:${CAT[solved[i]]}` : ''}"></i>`).join('')}</div>`;
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1700); }
+
+const PUZZLE = [
+  { name: 'Things with keys', words: ['PIANO', 'MAP', 'KEYBOARD', 'LOCKSMITH'] },
+  { name: 'Poker terms', words: ['FLUSH', 'RIVER', 'BLIND', 'STRAIGHT'] },
+  { name: 'Things with a pit', words: ['PEACH', 'OLIVE', 'ORCHESTRA', 'MOSH'] },
+  { name: 'Hidden body parts', words: ['CHINA', 'SHIPMENT', 'SPEARMINT', 'SKINNY'] },
+];
+const DAILY = [
+  { name: 'Shades of blue', words: ['NAVY', 'TEAL', 'COBALT', 'AZURE'] },
+  { name: '___ time', words: ['OVER', 'PRIME', 'HALF', 'BED'] },
+  { name: '___ board', words: ['SKATE', 'CARD', 'KEY', 'CHALK'] },
+  { name: 'Palindromes', words: ['LEVEL', 'RADAR', 'ROTOR', 'KAYAK'] },
+];
+const ME = { id: 'me', name: 'tom', rating: 1487, color: 'var(--c3)', you: true };
+const OPP = [
+  { id: 'b1', name: 'maya_k', rating: 1612, color: 'var(--c4)', pace: .85 },
+  { id: 'b2', name: 'dbrooks', rating: 1544, color: 'var(--c2)', pace: 1.0 },
+  { id: 'b3', name: 'quietfox', rating: 1398, color: 'var(--c1)', pace: 1.25 },
+];
+const TODAY = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+let S = { view: 'home', isPublic: true, isRated: false };
+let timers = [];
+const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+const every = (fn, ms) => { const id = setInterval(fn, ms); timers.push(id); return id; };
+function go(view) {
+  timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = [];
+  S.view = view;
+  const tab = { lobby: 'home', race: S.race?.daily ? 'daily' : 'home', results: S.result?.daily ? 'daily' : 'home' }[view] || view;
+  document.querySelectorAll('#nav button').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  scrollTo(0, 0);
+  ({ home, lobby, race: raceView, results, daily, leaderboard })[view]();
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.go));
+$('#brand').onclick = () => go('home');
+$('#theme').onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; };
+
+/* ---------- Home ---------- */
+const GAMES = [
+  { host: 'dbrooks', color: 'var(--c2)', players: 2, type: 'Rated', status: 'Waiting', code: 'K7QF' },
+  { host: 'wordnerd88', color: 'var(--c1)', players: 3, type: 'Standard', status: 'Waiting', code: 'B2MX' },
+  { host: 'lexi_v', color: 'var(--c4)', players: 4, type: 'Rated', status: 'In Progress', code: 'ZP9R' },
+  { host: 'sam_h', color: 'var(--c3)', players: 1, type: 'Standard', status: 'Waiting', code: 'T4LD' },
+];
+function home() {
+  const d = S.dailyResult;
+  app.innerHTML = `<div class="page">
+    <section class="daily">
+      <div class="daily-left">
+        <span class="daily-mark" aria-hidden="true">${CAT.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+        <div style="min-width:0"><h2>Daily Challenge</h2><div class="meta"><span>${TODAY}</span><span class="tnum">${d ? 'Solved in ' + fmt(d.time) : '214 players'}</span><span class="tnum">${d ? 'Rank ' + d.rank : '68% solve rate'}</span></div></div>
+      </div>
+      <button class="btn ${d ? '' : 'solid'}" id="daily-btn">${d ? 'View Results' : 'Play Today\'s Puzzle'}</button>
+    </section>
+
+    <div class="two">
+      <section class="card card-pad">
+        <h2 class="section-title">Create Game</h2>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="opt-public" ${S.isPublic ? 'checked' : ''}> Public game</label>
+          <label class="check"><input type="checkbox" id="opt-rated" ${S.isRated ? 'checked' : ''}> Rated game</label>
+        </div>
+        <button class="btn solid" id="create">Create Game</button>
+      </section>
+      <section class="card card-pad">
+        <h2 class="section-title">Join Game</h2>
+        <form class="field" id="join" autocomplete="off">
+          <input class="input" id="code" maxlength="4" placeholder="Enter room code" aria-label="Room code">
+          <button class="btn" type="submit">Join</button>
+        </form>
+        <p class="label">Ask the host for their 4 letter code.</p>
+      </section>
+    </div>
+
+    <section class="card games">
+      <div class="row-head card-pad" style="padding-bottom:12px"><h2 class="section-title">Open Public Games</h2><button class="btn sm" id="refresh">Refresh</button></div>
+      <div class="table">
+        <div class="tr th"><span>Host</span><span class="r">Players</span><span>Type</span><span>Status</span><span></span></div>
+        ${GAMES.map(g => `<div class="tr">
+          <span class="player">${av({ name: g.host, color: g.color })}<b>${esc(g.host)}</b></span>
+          <span class="r tnum">${g.players}/4</span>
+          <span class="pill ${g.type === 'Rated' ? 'rated' : ''}">${g.type}</span>
+          <span class="muted">${g.status}</span>
+          <span class="r">${g.status === 'Waiting' && g.players < 4 ? `<button class="btn sm" data-code="${g.code}">Join</button>` : `<span class="faint">${g.players >= 4 ? 'Full' : ''}</span>`}</span>
+        </div>`).join('')}
+      </div>
+    </section>
+
+    <section style="display:grid;gap:12px">
+      <h2 class="section-title">How to Play</h2>
+      <div class="steps">
+        ${[['Find Connections', 'Group words into sets of four that share a common theme.'], ['Race Against Others', 'Solve puzzles faster than your opponents to win.'], ['Be Careful', 'You have four lives. Each wrong guess costs one life.']].map(([h, p], i) => `<div class="card step"><span class="n" style="background:${CAT[i]}">${i + 1}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}
+      </div>
+    </section>
+  </div>`;
+  $('#opt-public').onchange = (e) => S.isPublic = e.target.checked;
+  $('#opt-rated').onchange = (e) => S.isRated = e.target.checked;
+  $('#create').onclick = () => openRoom('R8WN', true);
+  $('#join').onsubmit = (e) => { e.preventDefault(); const c = $('#code').value.trim().toUpperCase(); if (c.length !== 4) return toast('Room codes are 4 letters'); openRoom(c, false); };
+  app.querySelectorAll('[data-code]').forEach(b => b.onclick = () => openRoom(b.dataset.code, false));
+  $('#refresh').onclick = () => toast('Games updated');
+  $('#daily-btn').onclick = () => go('daily');
+}
+
+/* ---------- Lobby ---------- */
+function openRoom(code, host) {
+  S.room = { code, host, rated: host ? S.isRated : true, players: [{ ...OPP[1], ready: true, host: !host }, { ...ME, ready: false, host }] };
+  go('lobby');
+}
+function lobby() {
+  const R = S.room;
+  const draw = () => {
+    const me = R.players.find(p => p.you);
+    const allReady = R.players.length > 1 && R.players.every(p => p.ready);
+    app.innerHTML = `<div class="page"><div class="lobby">
+      <section class="card card-pad">
+        <div class="label">Room code</div>
+        <div class="code">${esc(R.code)}</div>
+        <p class="muted">Share this code with friends.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" id="copy">Copy Code</button><span class="pill ${R.rated ? 'rated' : ''}" style="align-self:center">${R.rated ? 'Rated' : 'Standard'}</span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn ${me.ready ? '' : 'solid'}" id="ready">${me.ready ? 'Not Ready' : 'Ready'}</button>
+          <button class="btn" id="leave">Leave Game</button>
+        </div>
+        <p class="label">${allReady ? 'Everyone is ready. Starting now.' : 'The game starts when every player is ready.'}</p>
+      </section>
+      <section class="card players">
+        <div class="row-head card-pad" style="padding-bottom:12px"><h2 class="section-title">Players</h2><span class="label tnum">${R.players.length}/4</span></div>
+        <div class="table">
+          ${[0, 1, 2, 3].map(i => { const p = R.players[i]; return p
+            ? `<div class="tr ${p.you ? 'me' : ''}"><span class="player">${av(p)}<b>${esc(p.name)}</b><span class="faint tnum">${p.rating}</span>${p.host ? '<span class="pill">Host</span>' : ''}</span><span class="ready ${p.ready ? 'yes' : ''}">${p.ready ? 'Ready' : 'Not Ready'}</span></div>`
+            : `<div class="tr empty-seat"><span class="player"><span class="av"></span>Waiting for player</span><span></span></div>`; }).join('')}
+        </div>
+      </section>
+    </div></div>`;
+    $('#copy').onclick = () => { try { navigator.clipboard.writeText(R.code).then(() => toast('Code copied'), () => toast('Copy failed. Code: ' + R.code)); } catch { toast('Code: ' + R.code); } };
+    $('#ready').onclick = () => { me.ready = !me.ready; draw(); };
+    $('#leave').onclick = () => go('home');
+    if (allReady) later(() => countdown(false), 700);
+  };
+  draw();
+  [OPP[0], OPP[2]].forEach((b, i) => {
+    later(() => { if (R.players.length < 4) { R.players.push({ ...b, ready: false }); draw(); } }, 1000 + i * 1400);
+    later(() => { const p = R.players.find(x => x.id === b.id); if (p) { p.ready = true; draw(); } }, 2600 + i * 900);
+  });
+}
+
+/* ---------- Countdown (server sends 3, 2, 1) ---------- */
+function countdown(daily) {
+  const wrap = document.createElement('div'); wrap.className = 'count-wrap'; document.body.appendChild(wrap);
+  [3, 2, 1].forEach((n, i) => setTimeout(() => { wrap.innerHTML = `<div class="count" aria-live="assertive">${n}</div>`; }, i * 900));
+  setTimeout(() => { wrap.remove(); startRace(daily); }, 2700);
+}
+
+/* ---------- Race ---------- */
+function startRace(daily) {
+  const groups = daily ? DAILY : PUZZLE;
+  const mk = (p) => ({ ...p, solved: [], left: 4, time: null, out: false });
+  const opps = daily ? [] : S.room.players.filter(p => !p.you).map(p => OPP.find(o => o.id === p.id));
+  S.race = { daily, groups, t0: performance.now(), tiles: shuffle(groups.flatMap((g, gi) => g.words.map(w => ({ w, g: gi })))), sel: new Set(), tried: new Set(), history: [], racers: [mk(ME), ...opps.map(mk)] };
+  go('race');
+  S.race.racers.slice(1).forEach(r => {
+    let t = 0;
+    [0, 1, 2, 3].sort((a, b) => a - b + (Math.random() - .5) * 2).forEach(g => {
+      t += (6000 + Math.random() * 7000 + g * 1500) * r.pace;
+      if (Math.random() < .3) later(() => { if (r.time == null && !r.out) { r.left--; drawSide(); } }, t - 1500);
+      later(() => solve(r, g), t);
+    });
+  });
+}
+function solve(r, g) {
+  const race = S.race; if (r.time != null || r.out) return;
+  r.solved.push(g);
+  if (r.solved.length === 4) r.time = performance.now() - race.t0;
+  drawSide();
+}
+function raceView() {
+  const race = S.race;
+  app.innerHTML = `<div class="page"><div class="race">
+    <section class="board-col">
+      <div class="race-head">
+        <div><div class="label">${race.daily ? 'Daily Challenge' : `Room ${esc(S.room.code)}`}</div></div>
+        <div class="clock" id="clock">0:00</div>
+      </div>
+      <p class="hint">Select 4 words that you think belong together</p>
+      <div class="board" id="board"></div>
+      <div class="mistakes" id="mistakes"></div>
+      <div class="controls" id="controls">
+        <button class="btn" id="shuffle">Shuffle</button>
+        <button class="btn" id="deselect">Deselect All</button>
+        <button class="btn solid" id="submit" disabled>Submit</button>
+      </div>
+    </section>
+    ${race.daily ? '' : `<aside class="card side"><div class="row-head card-pad" style="padding:14px 16px 10px"><h2 class="section-title">Players</h2><span class="label">Groups found</span></div><div class="table" id="side"></div></aside>`}
+  </div></div>`;
+  $('#shuffle').onclick = () => { const me = race.racers[0]; race.tiles = [...race.tiles.filter(t => me.solved.includes(t.g)), ...shuffle(race.tiles.filter(t => !me.solved.includes(t.g)))]; drawBoard(); };
+  $('#deselect').onclick = () => { race.sel.clear(); drawBoard(); };
+  $('#submit').onclick = submit;
+  drawBoard(); drawSide();
+  every(() => { const me = race.racers[0]; const c = $('#clock'); if (c && me.time == null && !me.out) c.textContent = fmt(performance.now() - race.t0); }, 250);
+}
+function drawBoard() {
+  const race = S.race, me = race.racers[0], board = $('#board'); if (!board) return;
+  board.innerHTML = me.solved.map(g => `<div class="solved" style="background:${CAT[g]}"><b>${esc(race.groups[g].name)}</b><span>${race.groups[g].words.join(', ')}</span></div>`).join('')
+    + (me.solved.length < 4 ? `<div class="tiles" id="tiles">${race.tiles.filter(t => !me.solved.includes(t.g)).map(t => `<button class="tile ${t.w.length > 7 ? 'long' : ''}" aria-pressed="${race.sel.has(t.w)}" data-w="${t.w}">${t.w}</button>`).join('')}</div>` : '');
+  board.querySelectorAll('.tile').forEach(b => b.onclick = () => {
+    if (me.time != null || me.out) return;
+    const w = b.dataset.w;
+    if (race.sel.has(w)) race.sel.delete(w); else if (race.sel.size < 4) race.sel.add(w);
+    b.setAttribute('aria-pressed', race.sel.has(w)); $('#submit').disabled = race.sel.size !== 4;
+  });
+  $('#mistakes').innerHTML = `Mistakes remaining: ${dots(me.left)}`;
+  $('#submit') && ($('#submit').disabled = race.sel.size !== 4);
+  if ((me.time != null || me.out) && !$('#to-results')) {
+    $('#controls').innerHTML = `<button class="btn solid" id="to-results">See Results</button>`;
+    $('#to-results').onclick = endRace;
+  }
+}
+function drawSide() {
+  const race = S.race, el = $('#side'); if (!el || !race) return;
+  const order = race.racers.slice().sort((a, b) => (a.time ?? 1e9) - (b.time ?? 1e9) || b.solved.length - a.solved.length);
+  el.innerHTML = order.map(r => `<div class="tr ${r.you ? 'me' : ''}">
+    <div style="min-width:0"><span class="player">${av(r)}<b>${esc(r.you ? 'You' : r.name)}</b></span>${prog(r.solved)}</div>
+    <div class="side-meta">${r.time != null ? `<b style="color:var(--text)">${fmt(r.time)}</b>` : r.out ? 'Out of lives' : `${r.solved.length}/4`}<div style="margin-top:6px">${dots(r.left, 'sm')}</div></div>
+  </div>`).join('');
+}
+function submit() {
+  const race = S.race, me = race.racers[0];
+  if (race.sel.size !== 4 || me.time != null || me.out) return;
+  const key = [...race.sel].sort().join(',');
+  if (race.tried.has(key)) return toast('Already guessed!');
+  race.tried.add(key);
+  const picked = race.tiles.filter(t => race.sel.has(t.w));
+  race.history.push(picked.map(t => t.g));
+  document.querySelectorAll('.tile[aria-pressed="true"]').forEach((b, i) => setTimeout(() => b.classList.add('lift'), i * 60));
+  const counts = {}; picked.forEach(t => counts[t.g] = (counts[t.g] || 0) + 1);
+  const best = Math.max(...Object.values(counts));
+  setTimeout(() => {
+    if (best === 4) { race.sel.clear(); solve(me, picked[0].g); drawBoard(); if (me.time != null) toast('Puzzle Solved!'); }
+    else {
+      me.left--; if (me.left === 0) me.out = true;
+      const tiles = $('#tiles'); if (tiles) { tiles.classList.remove('shake'); void tiles.offsetWidth; tiles.classList.add('shake'); }
+      document.querySelectorAll('.tile.lift').forEach(b => b.classList.remove('lift'));
+      toast(me.out ? 'Out of Lives' : best === 3 ? 'One away!' : 'Not quite');
+      drawBoard(); drawSide();
+    }
+  }, 380);
+}
+document.addEventListener('keydown', (e) => { if (S.view === 'race' && e.key === 'Enter' && !e.target.closest('input')) { e.preventDefault(); submit(); } });
+
+function endRace() {
+  const race = S.race;
+  race.racers.slice(1).filter(r => r.time == null && !r.out).forEach(r => {
+    r.time = performance.now() - race.t0 + 3000 + Math.random() * 15000;
+    [0, 1, 2, 3].forEach(g => r.solved.includes(g) || r.solved.push(g));
+  });
+  const order = race.racers.slice().sort((a, b) => (a.time ?? 1e9) - (b.time ?? 1e9) || b.solved.length - a.solved.length);
+  const me = race.racers[0], place = order.indexOf(me) + 1;
+  const change = race.daily ? null : (S.room.rated ? [16, 5, -6, -14][place - 1] : null);
+  S.result = { daily: race.daily, order, me, place, change, history: race.history, groups: race.groups };
+  if (race.daily) S.dailyResult = { time: me.time, rank: 38 };
+  go('results');
+}
+
+/* ---------- Results ---------- */
+function results() {
+  const R = S.result, me = R.me;
+  const missed = R.groups.map((g, i) => i).filter(i => !me.solved.includes(i));
+  const better = 82;
+  app.innerHTML = `<div class="page">
+    <div class="results-top">
+      <div class="label">${R.daily ? `Daily Challenge, ${TODAY}` : `Room ${esc(S.room.code)}`}</div>
+      <h1 class="title">${me.out ? 'Out of Lives' : 'Puzzle Solved!'}</h1>
+    </div>
+    <section class="card stats4">
+      <div class="stat"><b>${me.time != null ? fmt(me.time) : '-'}</b><span>Time</span></div>
+      <div class="stat"><b>${R.daily ? '38' : R.place}<span class="faint" style="font-size:15px;font-weight:600"> / ${R.daily ? '214' : R.order.length}</span></b><span>${R.daily ? 'Rank' : 'Place'}</span></div>
+      <div class="stat"><b>${4 - me.left}</b><span>Mistakes</span></div>
+      <div class="stat">${R.change != null ? `<b class="${R.change >= 0 ? 'up' : 'down'}">${R.change >= 0 ? '+' : ''}${R.change}</b><span>Rating, now ${1487 + R.change}</span>` : R.daily ? `<b>${better}%</b><span>Better than ${better}% of players</span>` : `<b>-</b><span>Unrated game</span>`}</div>
+    </section>
+
+    <section class="card standings">
+      <div class="row-head card-pad" style="padding-bottom:12px"><h2 class="section-title">${R.daily ? 'Today\'s Leaderboard' : 'Final Standings'}</h2></div>
+      <div class="table">
+        <div class="tr th"><span>Rank</span><span>Player</span><span>Found</span><span class="r">Time</span><span class="r">Lives</span></div>
+        ${(R.daily ? dailyBoard(me) : R.order).map((r, i) => `<div class="tr ${r.you ? 'me' : ''}"><span class="tnum" style="font-weight:700">${r.rank || i + 1}</span><span class="player">${av(r)}<b>${esc(r.you ? 'You' : r.name)}</b></span>${prog(r.solved)}<span class="r tnum">${r.time != null ? fmt(r.time) : '-'}</span><span class="r tnum">${r.left}</span></div>`).join('')}
+      </div>
+    </section>
+
+    <div class="res-grid">
+      <section class="card card-pad" style="display:grid;gap:14px">
+        <div class="row-head"><h2 class="section-title">Submission History</h2><button class="btn sm" id="copy">Copy Results</button></div>
+        <div class="history">${R.history.map(g => `<div class="g">${g.map(i => `<i style="background:${CAT[i]}"></i>`).join('')}</div>`).join('')}</div>
+      </section>
+      ${missed.length ? `<section class="card card-pad" style="display:grid;gap:14px"><h2 class="section-title">Missed Categories</h2><div class="missed">${missed.map(i => `<div style="background:${CAT[i]}"><b>${esc(R.groups[i].name)}</b><span>${R.groups[i].words.join(', ')}</span></div>`).join('')}</div></section>` : ''}
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      ${R.daily ? '' : '<button class="btn solid" id="again">Play Again</button>'}
+      <button class="btn" id="home">Back to Home</button>
+    </div>
+  </div>`;
+  const names = { 0: 'Y', 1: 'G', 2: 'B', 3: 'P' };
+  const text = [`Connections Racer ${R.daily ? 'Daily Challenge' : ''}`.trim(), me.time != null ? `Solved in ${fmt(me.time)}` : 'Out of lives', ...R.history.map(g => g.map(i => names[i]).join('')), 'Play at connectionsracer.com'].join('\n');
+  $('#copy').onclick = () => { try { navigator.clipboard.writeText(text).then(() => toast('Results copied'), () => toast('Copy failed')); } catch { toast('Copy failed'); } };
+  $('#home').onclick = () => go('home');
+  const again = $('#again'); if (again) again.onclick = () => { S.room.players.forEach(p => p.ready = !p.you); go('lobby'); };
+}
+function dailyBoard(me) {
+  const rows = [
+    { name: 'lexi_v', color: 'var(--c4)', time: 52000, left: 4 }, { name: 'pkwon', color: 'var(--c3)', time: 61000, left: 3 },
+    { name: 'harbor', color: 'var(--c2)', time: 64000, left: 4 }, { name: 'ines_r', color: 'var(--c1)', time: 70000, left: 2 },
+    { name: 'maya_k', color: 'var(--c4)', time: 73000, left: 3 },
+  ].map((r, i) => ({ ...r, rank: i + 1, solved: [0, 1, 2, 3] }));
+  return [...rows, { ...me, rank: 38 }];
+}
+
+/* ---------- Daily ---------- */
+function daily() {
+  if (S.dailyResult) { go('results'); return; }
+  app.innerHTML = `<div class="page">
+    <section class="card card-pad" style="display:grid;gap:20px;max-width:640px;width:100%;justify-self:center;text-align:center;padding:36px 24px">
+      <span class="daily-mark" style="justify-self:center" aria-hidden="true">${CAT.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+      <div><h1 class="title">Daily Challenge</h1><p class="muted" style="margin-top:4px">${TODAY}</p></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+        <div class="stat" style="padding:14px"><b>214</b><span>players today</span></div>
+        <div class="stat" style="padding:14px;border-left:1px solid var(--line)"><b>68%</b><span>solve rate</span></div>
+      </div>
+      <button class="btn solid" id="start" style="justify-self:center">Start Daily Challenge</button>
+      <p class="label">Solve today's puzzle and see how you rank. You can only play once per day.</p>
+    </section>
+  </div>`;
+  $('#start').onclick = () => countdown(true);
+}
+
+/* ---------- Leaderboard ---------- */
+function leaderboard() {
+  const rows = [['lexi_v', 1801, 273, 77.7, 'var(--c4)'], ['pkwon', 1770, 254, 70.9, 'var(--c3)'], ['harbor', 1742, 441, 68.3, 'var(--c2)'], ['ines_r', 1709, 135, 70.4, 'var(--c1)'], ['maya_k', 1612, 234, 61.5, 'var(--c4)'], ['dbrooks', 1544, 159, 55.3, 'var(--c2)'], ['tom', 1487, 78, 52.6, 'var(--c3)'], ['quietfox', 1398, 126, 47.6, 'var(--c1)']];
+  app.innerHTML = `<div class="page">
+    <h1 class="title">Leaderboard</h1>
+    <section class="card lb"><div class="table">
+      <div class="tr th"><span>Rank</span><span>Player</span><span class="r">Rating</span><span class="r">Games</span><span class="r">Solve Rate</span></div>
+      ${rows.map((r, i) => `<div class="tr ${r[0] === 'tom' ? 'me' : ''}"><span class="tnum" style="font-weight:700">${i + 1}</span><span class="player">${av({ name: r[0], color: r[4] })}<b>${esc(r[0])}</b></span><span class="r tnum" style="font-weight:600">${r[1]}</span><span class="r tnum muted">${r[2]}</span><span class="r tnum muted">${r[3].toFixed(1)}%</span></div>`).join('')}
+    </div></section>
+  </div>`;
+}
+
+go('home');
+})();
+</script>

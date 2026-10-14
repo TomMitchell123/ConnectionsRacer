@@ -1,0 +1,81 @@
+/* Shared components for the redesign. Prefixed cr- so they never collide with
+   older page styles. Sizes are in px because the root font size is 13px. */
+.cr-page { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 28px; font-size: 15px; line-height: 1.45; }
+.cr-title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+.cr-section-title { margin: 0; font-size: 17px; font-weight: 700; }
+.cr-label { font-size: 13px; color: var(--text-2); }
+.cr-muted { color: var(--text-2); }
+.cr-faint { color: var(--text-3); }
+.cr-tnum { font-variant-numeric: tabular-nums; }
+.cr-row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.cr-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.cr-card-pad { padding: 20px; }
+
+.cr-btn { height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid var(--text); background: transparent; color: var(--text); font: inherit; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; cursor: pointer; text-decoration: none; }
+.cr-btn.solid { background: var(--btn-solid); color: var(--btn-solid-text); border-color: var(--btn-solid); }
+.cr-btn.sm { height: 34px; padding: 0 14px; font-size: 14px; border-radius: 17px; }
+.cr-btn:disabled { opacity: .4; cursor: default; }
+.cr-btn:focus-visible, .cr-tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.cr-input { height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; min-width: 0; }
+.cr-input:focus { outline: 2px solid var(--text); outline-offset: 1px; }
+
+/* Tables: header and rows share one grid template, set per table */
+.cr-tr { display: grid; align-items: center; gap: 16px; padding: 0 20px; min-height: 56px; border-top: 1px solid var(--line); }
+.cr-tr:first-child { border-top: 0; }
+.cr-tr.cr-th { min-height: 40px; font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.cr-tr .cr-r { text-align: right; justify-self: end; }
+.cr-tr.cr-me { background: var(--bg); }
+
+.cr-player { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cr-player b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cr-av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--cat-text); flex: none; }
+.cr-pill { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: var(--bg-2); color: var(--text-2); justify-self: start; }
+.cr-pill.rated { background: var(--text); color: var(--bg); }
+
+/* Lives dots and category progress */
+.cr-dots { display: inline-flex; gap: 6px; }
+.cr-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--tile-sel); }
+.cr-dots i.used { background: var(--tile); }
+.cr-dots.sm { gap: 4px; }
+.cr-dots.sm i { width: 8px; height: 8px; }
+.cr-prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.cr-prog i { height: 8px; border-radius: 2px; background: var(--tile); transition: background .25s; }
+
+.cr-stat b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.cr-stat span { font-size: 13px; color: var(--text-2); }
+
+/* Board */
+.cr-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cr-tile { height: 80px; border: 0; border-radius: var(--radius-tile); background: var(--tile); color: var(--tile-text); font: inherit; font-weight: 700; font-size: 16px; text-transform: uppercase; padding: 4px; line-height: 1.15; user-select: none; overflow-wrap: anywhere; cursor: pointer; transition: background .1s, transform .08s; }
+.cr-tile.long { font-size: 13px; }
+.cr-tile[aria-pressed="true"] { background: var(--tile-sel); color: var(--tile-sel-text); }
+.cr-tile:active { transform: scale(.97); }
+.cr-tile.lift { animation: cr-lift .3s; }
+@keyframes cr-lift { 45% { transform: translateY(-8px); } }
+.cr-tiles.shake { animation: cr-shake .35s; }
+@keyframes cr-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.cr-solved { height: 80px; border-radius: var(--radius-tile); display: grid; place-content: center; text-align: center; color: var(--cat-text); animation: cr-reveal .35s ease-out; }
+.cr-solved b { font-size: 16px; font-weight: 700; text-transform: uppercase; }
+.cr-solved span { font-size: 15px; text-transform: uppercase; }
+@keyframes cr-reveal { from { transform: scale(.97); opacity: .5; } }
+
+/* Toasts (see components/Toast.js) */
+.cr-toasts { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 1000; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.cr-toast { background: var(--btn-solid); color: var(--btn-solid-text); padding: 10px 16px; border-radius: 6px; font-weight: 600; font-size: 14px; animation: cr-toast 2.4s forwards; max-width: min(90vw, 420px); text-align: center; }
+.cr-toast.error { background: var(--bad); color: #ffffff; }
+@keyframes cr-toast { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (max-width: 640px) {
+  .cr-page { padding: 20px 16px 48px; gap: 20px; }
+  .cr-tiles { gap: 6px; }
+  .cr-tile, .cr-solved { height: 68px; }
+  .cr-tile { font-size: 13px; }
+  .cr-tile.long { font-size: 10.5px; }
+  .cr-solved b { font-size: 14px; }
+  .cr-solved span { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-tile, .cr-tile.lift, .cr-tiles.shake, .cr-solved, .cr-toast, .cr-prog i { animation: none; transition: none; }
+}

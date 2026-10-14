@@ -1,78 +1,75 @@
+/* Connections Racer design tokens.
+   Light is the default; the Navbar toggle adds .dark-mode to <html> and <body>. */
 :root {
-  /* Light mode (default) */
-  --bg-primary: #ffffff;
-  --bg-secondary: #f0f0f0;
-  --bg-tertiary: #e0e0e0;
-  --text-primary: #2c3e50;
-  --text-secondary: #555555;
-  --text-tertiary: #6c757d;
-  --border-color: #dddddd;
-  --shadow-color: rgba(0, 0, 0, 0.1);
-  
-  /* Game colors */
-  --primary-color: #3498db;
-  --primary-hover: #2980b9;
-  --secondary-color: #f39c12;
-  --secondary-hover: #e67e22;
-  --success-color: #2ecc71;
-  --success-hover: #27ae60;
-  --danger-color: #e74c3c;
-  --danger-hover: #c0392b;
-  --warning-color: #f1c40f;
-  
-  /* Additional colors */
-  --info-color: #d1ecf1;
-  --info-text: #0c5460;
-  --danger-bg: #f8d7da;
-  --danger-text: #721c24;
+  --bg: #f6f6f2;          /* page ground */
+  --surface: #ffffff;     /* cards, header, inputs */
+  --bg-2: #efefe9;        /* subtle fills, highlighted rows */
+  --text: #121212;
+  --text-2: #5a5a57;
+  --text-3: #8b8b86;
+  --line: #e2e2dc;
+  --tile: #efefe6;
+  --tile-text: #121212;
+  --tile-sel: #5a594e;
+  --tile-sel-text: #ffffff;
+  --btn-solid: #121212;
+  --btn-solid-text: #ffffff;
+  --good: #1a7f37;
+  --bad: #c4314b;
+  /* Category colors, easiest to trickiest */
+  --c1: #f9df6d;
+  --c2: #a0c35a;
+  --c3: #b0c4ef;
+  --c4: #ba81c5;
+  --cat-text: #121212;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius-card: 12px;
+  --radius-tile: 8px;
+
+  /* Legacy names still used by pages not yet migrated */
+  --bg-primary: var(--bg);
+  --bg-secondary: var(--surface);
+  --bg-tertiary: var(--bg-2);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --text-tertiary: var(--text-3);
+  --border-color: var(--line);
+  --shadow-color: rgba(0, 0, 0, 0.06);
+  --card-bg: var(--surface);
+  --input-bg: var(--surface);
+  --input-text: var(--text);
+  --input-border: var(--line);
+  --primary-color: var(--btn-solid);
+  --primary-hover: var(--text-2);
+  --success-color: var(--good);
+  --danger-color: var(--bad);
   --white: #ffffff;
   --black: #000000;
-  
-  /* Card and form colors */
-  --card-bg: #ffffff;
-  --input-bg: #ffffff;
-  --input-text: #2c3e50;
-  --input-border: #dddddd;
+  color-scheme: light;
 }
 
-/* Dark mode */
 .dark-mode {
-  --bg-primary: #121212;
-  --bg-secondary: #1e1e1e;
-  --bg-tertiary: #2d2d2d;
-  --text-primary: #f0f0f0;
-  --text-secondary: #cccccc;
-  --text-tertiary: #aaaaaa;
-  --border-color: #444444;
+  --bg: #111113;
+  --surface: #19191c;
+  --bg-2: #222225;
+  --text: #f2f2f0;
+  --text-2: #b4b4ae;
+  --text-3: #7e7e79;
+  --line: #2e2e31;
+  --tile: #3a3a3c;
+  --tile-text: #f2f2f0;
+  --tile-sel: #e3e2d8;
+  --tile-sel-text: #121212;
+  --btn-solid: #f2f2f0;
+  --btn-solid-text: #121212;
+  --good: #4ac26b;
+  --bad: #ff6b81;
   --shadow-color: rgba(0, 0, 0, 0.3);
-  
-  /* Game colors - slightly adjusted for dark mode */
-  --primary-color: #2196f3;
-  --primary-hover: #1976d2;
-  --secondary-color: #ff9800;
-  --secondary-hover: #f57c00;
-  --success-color: #4caf50;
-  --success-hover: #388e3c;
-  --danger-color: #f44336;
-  --danger-hover: #d32f2f;
-  --warning-color: #ffeb3b;
-  
-  /* Additional colors for dark mode */
-  --info-color: #0c3c44;
-  --info-text: #d1ecf1;
-  --danger-bg: #5c2329;
-  --danger-text: #f8d7da;
-  
-  /* Card and form colors for dark mode */
-  --card-bg: #1e1e1e;
-  --input-bg: #2d2d2d;
-  --input-text: #f0f0f0;
-  --input-border: #444444;
+  color-scheme: dark;
 }
 
-/* Smooth transitions when switching themes */
-body {
-  transition: background-color 0.3s ease, color 0.3s ease;
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-} 
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
