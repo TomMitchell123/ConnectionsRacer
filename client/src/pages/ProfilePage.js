@@ -1,367 +1,252 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
+import { useAuth } from '../contexts/AuthContext';
+import { avatarColor, initial, formatShortDate, formatDuration, solveRate } from '../utils/format';
 import './ProfilePage.css';
+
+const validateUsername = (name) => {
+  if (/^guest_/i.test(name)) return "Username cannot start with 'guest_'";
+  if (name.length < 3) return 'Username must be at least 3 characters';
+  if (name.length > 20) return 'Username cannot exceed 20 characters';
+  if (!/^[a-zA-Z0-9_]+$/.test(name)) return 'Username can only contain letters, numbers, and underscores';
+  return null;
+};
+
+const submissionTime = (s) => {
+  if (s.formattedTime && s.formattedTime !== '--:--') return s.formattedTime;
+  if (typeof s.elapsedSeconds === 'number') return formatDuration(s.elapsedSeconds);
+  return '-';
+};
+
+function GuessRow({ submission }) {
+  const correct = submission.result === 'correct';
+  const label = correct ? submission.categoryName || 'Correct' : submission.oneAway ? 'One away' : 'Incorrect';
+  return (
+    <li className="pf-guess">
+      <span className={`pf-squares${correct ? ' correct' : ''}`} aria-hidden="true"><i /><i /><i /><i /></span>
+      <span className="pf-guess-time cr-tnum">{submissionTime(submission)}</span>
+      <span className="pf-guess-main">
+        <b className={correct ? '' : 'cr-muted'}>{label}</b>
+        {submission.words && submission.words.length > 0 && (
+          <span className="pf-guess-words">{submission.words.join(', ')}</span>
+        )}
+      </span>
+    </li>
+  );
+}
+
+function HistoryRow({ game, open, onToggle }) {
+  const found = Number(game.completedCategories) || 0;
+  const solved = found === 4 || game.completedCategories === '4/4' || game.result === 'solved';
+  const change = typeof game.ratingChange === 'number' && game.ratingChange !== 0 ? game.ratingChange : null;
+  const subs = game.submissions || [];
+  return (
+    <div className="pf-game">
+      <div className="cr-tr" role="row">
+        <span className="cr-tnum" role="cell">{formatShortDate(game.date)}</span>
+        <span role="cell" className={solved ? 'pf-solved' : 'cr-muted'}>{solved ? 'Solved' : 'Not solved'}</span>
+        <span className="cr-r cr-tnum" role="cell">{Math.min(found, 4)}/4</span>
+        <span className="cr-r cr-tnum" role="cell">{formatDuration(game.timeTaken)}</span>
+        <span className={`cr-r cr-tnum ${change === null ? 'cr-faint' : change > 0 ? 'pf-up' : 'pf-down'}`} role="cell">
+          {change === null ? '-' : `${change > 0 ? '+' : ''}${change}`}
+        </span>
+        <span className="cr-r" role="cell">
+          <button type="button" className="cr-btn sm" onClick={onToggle} aria-expanded={open} disabled={subs.length === 0}>
+            {open ? 'Hide' : 'Guesses'}
+          </button>
+        </span>
+      </div>
+      {open && subs.length > 0 && (
+        <ol className="pf-guesses">
+          {subs.map((s, i) => <GuessRow key={i} submission={s} />)}
+        </ol>
+      )}
+    </div>
+  );
+}
 
 const ProfilePage = () => {
   const navigate = useNavigate();
   const { username } = useParams();
-  const { user: currentUser, token, fetchUserData, updateUsername } = useAuth();
+  const { user: currentUser, token, updateUsername } = useAuth();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [retryCount, setRetryCount] = useState(0);
-  const maxRetries = 5;
-  const retryDelay = 1500;
-  const apiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001';
+  const [reload, setReload] = useState(0);
   const [expandedGame, setExpandedGame] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [newUsername, setNewUsername] = useState('');
+  const [editError, setEditError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState('');
 
-  useEffect(() => {
-    let isMounted = true;
+  const isMe = !!currentUser && username === currentUser.username;
 
-    const fetchUserProfile = async () => {
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
       try {
-        setLoading(true);
-        setError(null);
-        
-        if (currentUser && username === currentUser.username) {
-          setUser(currentUser);
-          setLoading(false);
-          return;
-        }
-        
-        const config = {
-          headers: { 'x-auth-token': token }
-        };
-        
-        const response = await axios.get(`${apiUrl}/api/users/profile/${username}`, config);
-        
-        if (isMounted) {
-          setUser(response.data);
-          setLoading(false);
-        }
+        const response = await axios.get(`/api/users/profile/${encodeURIComponent(username)}`, {
+          headers: token ? { 'x-auth-token': token } : {}
+        });
+        if (!cancelled) setUser(response.data);
       } catch (err) {
-        console.error('Error fetching profile:');
-        
-        if (isMounted) {
-          if (err.response && err.response.status === 404) {
-            setError(`User "${username}" not found`);
-          } else {
-            setError(err.response?.data?.msg || 'Failed to load profile data');
-          }
-          setLoading(false);
-        }
+        if (cancelled) return;
+        if (err.response && err.response.status === 404) setError(`User "${username}" not found`);
+        else if (err.response && err.response.status === 401) setError('Log in to view player profiles.');
+        else setError(err.response?.data?.message || err.response?.data?.msg || 'Failed to load profile data');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     };
-
-    fetchUserProfile();
-
+    load();
     return () => {
-      isMounted = false;
+      cancelled = true;
     };
-  }, [username, token, currentUser, apiUrl]);
+  }, [username, token, reload]);
 
   useEffect(() => {
-    if (user && user.gameHistory) {
-      user.gameHistory.forEach((game, index) => {
-        console.log(`Game ${index} submissions:`, game.submissions);
-      });
-    }
+    if (user) setNewUsername(user.username);
   }, [user]);
-
-  useEffect(() => {
-    if (user) {
-      setNewUsername(user.username);
-    }
-  }, [user]);
-
-  const handleRetry = () => {
-    if (isEditing) {
-      setError(null);
-      return;
-    }
-    
-    setError(null);
-    setLoading(true);
-    setRetryCount(0);
-  };
-
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
-  };
-  
-  const formatTime = (seconds) => {
-    if (!seconds && seconds !== 0) return 'DNF';
-    
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = (seconds % 60).toFixed(1);
-    
-    if (minutes > 0) {
-      return `${minutes}m ${remainingSeconds}s`;
-    } else {
-      return `${remainingSeconds}s`;
-    }
-  };
-  
-  const formatSubmissionTime = (timeValue) => {
-    if (!timeValue && timeValue !== 0) return '--:--';
-    
-    const minutes = Math.floor(timeValue / 60);
-    const secs = Math.floor(timeValue % 60);
-    const tenths = Math.floor((timeValue % 1) * 10);
-    
-    return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
-  };
-  
-  const toggleGameDetails = (index) => {
-    if (expandedGame === index) {
-      setExpandedGame(null);
-    } else {
-      setExpandedGame(index);
-    }
-  };
 
   const handleEditToggle = () => {
-    setIsEditing(!isEditing);
-    setError('');
+    setIsEditing((v) => !v);
+    setEditError('');
     setSuccess('');
+    if (user) setNewUsername(user.username);
   };
 
   const handleUsernameChange = async (e) => {
     e.preventDefault();
-    
     if (newUsername === user.username) {
       setIsEditing(false);
       return;
     }
-    
     const usernameError = validateUsername(newUsername);
     if (usernameError) {
-      setError(usernameError);
+      setEditError(usernameError);
       return;
     }
-    
+    setSaving(true);
+    setEditError('');
     try {
-      const saveButton = document.querySelector('.save-button');
-      if (saveButton) saveButton.textContent = 'Saving...';
-      
-      setError('');
-      
       const result = await updateUsername(newUsername);
-      
       if (result.success) {
-        setUser(prev => ({...prev, username: newUsername}));
-        setSuccess(result.message || 'Username updated successfully!');
+        setUser((prev) => ({ ...prev, username: newUsername }));
+        setSuccess(result.message || 'Username updated successfully');
         setIsEditing(false);
-        
         navigate(`/profile/${newUsername}`, { replace: true });
       } else {
-        setError(result.message);
+        setEditError(result.message);
       }
     } catch (err) {
-      const errorMessage = err.response?.data?.message || 'Failed to update username';
-      setError(errorMessage);
+      setEditError(err.response?.data?.message || 'Failed to update username');
     } finally {
-      const saveButton = document.querySelector('.save-button');
-      if (saveButton) saveButton.textContent = 'Save';
+      setSaving(false);
     }
   };
 
-  const validateUsername = (username) => {
-    if (/^guest_/i.test(username)) {
-      return "Username cannot start with 'guest_'";
-    }
-    
-    if (username.length < 3) {
-      return "Username must be at least 3 characters";
-    }
-    
-    if (username.length > 20) {
-      return "Username cannot exceed 20 characters";
-    }
-    
-    if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-      return "Username can only contain letters, numbers, and underscores";
-    }
-    
-    return null;
-  };
+  const retry = useCallback(() => setReload((n) => n + 1), []);
 
-  if (loading) {
+  if (loading && !user) {
     return (
-      <div className="profile-page">
-        <div className="profile-container">
-          <div className="loading-container">
-            <h1>Loading Profile</h1>
-            <p>Please wait while we retrieve the profile data...</p>
-          </div>
-        </div>
+      <div className="cr-page pf">
+        <section className="cr-card cr-card-pad"><p className="cr-muted">Loading profile...</p></section>
       </div>
     );
   }
 
   if (error || !user) {
     return (
-      <div className="profile-page">
-        <div className="profile-container">
-          <div className="error-container">
-            <h1>Error</h1>
-            <p className="error-message">{error || 'User not found'}</p>
-            <button className="retry-button" onClick={handleRetry}>Retry</button>
-          </div>
-        </div>
+      <div className="cr-page pf">
+        <section className="cr-card cr-card-pad pf-error">
+          <p>{error || 'User not found'}</p>
+          <button type="button" className="cr-btn sm" onClick={retry}>Try Again</button>
+        </section>
       </div>
     );
   }
 
+  const history = user.gameHistory || [];
+  const games = user.gamesPlayed || 0;
+  const solves = user.wins || 0;
+
   return (
-    <div className="profile-page">
-      <div className="profile-container">
-        <div className="profile-header">
-          <div className="profile-avatar">
-            {user.avatar ? (
-              <img src={user.avatar} alt="Profile" />
-            ) : (
-              <div className="avatar-placeholder">
-                {user.username.charAt(0).toUpperCase()}
-              </div>
-            )}
-          </div>
-          <div className="profile-info">
-            {isEditing ? (
-              <form onSubmit={handleUsernameChange} className="username-edit-form">
+    <div className="cr-page pf">
+      <section className="cr-card cr-card-pad pf-head">
+        {user.avatar ? (
+          <img className="pf-avatar" src={user.avatar} alt="" />
+        ) : (
+          <span className="pf-avatar" style={{ background: avatarColor(user.username) }} aria-hidden="true">
+            {initial(user.username)}
+          </span>
+        )}
+        <div className="pf-id">
+          {isEditing ? (
+            <form className="pf-edit" onSubmit={handleUsernameChange}>
+              <label className="cr-label" htmlFor="pf-username">Username</label>
+              <div className="pf-edit-row">
                 <input
-                  type="text"
+                  id="pf-username"
+                  className="cr-input"
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value)}
-                  className="username-input"
+                  autoComplete="off"
+                  spellCheck={false}
                 />
-                <div className="edit-buttons">
-                  <button 
-                    type="submit" 
-                    className="save-button"
-                  >
-                    Save
-                  </button>
-                  <button 
-                    type="button" 
-                    onClick={handleEditToggle} 
-                    className="cancel-button"
-                  >
-                    Cancel
-                  </button>
-                </div>
-                {error && <p className="error-message">{error}</p>}
-              </form>
-            ) : (
-              <>
-                <div className="username-container">
-                  <h1>{user.username}</h1>
-                  {currentUser && username === currentUser.username && (
-                    <button onClick={handleEditToggle} className="edit-button">Edit</button>
-                  )}
-                </div>
-                {success && <p className="success-message">{success}</p>}
-              </>
-            )}
-            <p className="profile-rating">Rating: {user.rating || 1000}</p>
-          </div>
-        </div>
-        
-        <div className="profile-stats">
-          <div className="stat-card">
-            <div className="stat-value">{user.gamesPlayed || 0}</div>
-            <div className="stat-label">Games Played</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value">{user.wins || 0}</div>
-            <div className="stat-label">Solves</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value">
-              {user.gamesPlayed ? ((user.wins / user.gamesPlayed) * 100).toFixed(1) : 0}%
-            </div>
-            <div className="stat-label">Solve Rate</div>
-          </div>
-        </div>
-        
-        <div className="profile-section">
-          <h2>Game History</h2>
-          <div className="game-history">
-            {user.gameHistory && user.gameHistory.length > 0 ? (
-              <div className="game-history-list">
-                {user.gameHistory.map((game, index) => {
-                  const shouldBeWin = (game.completedCategories === 4 || game.completedCategories === '4/4');
-                  const displayResult = shouldBeWin ? 'SOLVED' : 'FAILED';
-                  
-                  return (
-                    <div key={index} className="game-history-item">
-                      <div 
-                        className="game-header" 
-                        onClick={() => toggleGameDetails(index)}
-                      >
-                        <div className="game-date">{formatDate(game.date)}</div>
-                        <div className={`game-result ${shouldBeWin ? 'solved-result' : 'failed-result'}`}>
-                          {displayResult}
-                        </div>
-                        <div className="game-stats">
-                          <span>Solved: {game.completedCategories || 0}/4</span>
-                          {game.timeTaken && (
-                            <span className="game-time">
-                              • Time: {formatTime(game.timeTaken)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="expand-icon">
-                          {expandedGame === index ? '▼' : '▶'}
-                        </div>
-                      </div>
-                      
-                      {expandedGame === index && (
-                        <div className="submission-container">
-                          <h4>Submission History</h4>
-                          {game.submissions && game.submissions.length > 0 ? (
-                            <ul className="submission-list">
-                              {game.submissions.map((submission, index) => {
-                                return (
-                                  <li key={index} className={`submission-item ${submission.categoryName || submission.result === 'correct' ? 'correct' : 'incorrect'}`}>
-                                    <div className="submission-time">
-                                      {submission.formattedTime || formatSubmissionTime(submission.elapsedSeconds)}
-                                    </div>
-                                    <div className="submission-words">
-                                      {submission.words ? submission.words.join(', ') : 'No words recorded'}
-                                    </div>
-                                    <div className="submission-result">
-                                      {submission.result === 'correct' ? 
-                                        `✓ ${submission.categoryName}` : 
-                                        submission.oneAway ? 
-                                          '× (one away!)' : 
-                                          '×'}
-                                    </div>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          ) : (
-                            <p>No submissions recorded</p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                <button type="submit" className="cr-btn solid" disabled={saving}>{saving ? 'Saving' : 'Save'}</button>
+                <button type="button" className="cr-btn" onClick={handleEditToggle}>Cancel</button>
               </div>
-            ) : (
-              <p className="empty-state">No games played yet</p>
-            )}
-          </div>
+              {editError && <p className="pf-msg error" role="alert">{editError}</p>}
+            </form>
+          ) : (
+            <>
+              <div className="pf-name-row">
+                <h1 className="cr-title">{user.username}</h1>
+                {isMe && <button type="button" className="cr-btn sm" onClick={handleEditToggle}>Edit</button>}
+              </div>
+              <p className="cr-muted cr-tnum">Rating {user.rating || 1000}</p>
+              {success && <p className="pf-msg success" role="status">{success}</p>}
+            </>
+          )}
         </div>
-      </div>
+      </section>
+
+      <section className="cr-card pf-stats">
+        <div className="cr-stat"><b>{user.rating || 1000}</b><span>Rating</span></div>
+        <div className="cr-stat"><b>{games}</b><span>Games Played</span></div>
+        <div className="cr-stat"><b>{solves}</b><span>Solves</span></div>
+        <div className="cr-stat"><b>{solveRate(solves, games)}</b><span>Solve Rate</span></div>
+      </section>
+
+      <section className="cr-card pf-history">
+        <div className="cr-row-head pf-history-head"><h2 className="cr-section-title">Game History</h2></div>
+        {history.length === 0 ? (
+          <p className="pf-empty">No games played yet</p>
+        ) : (
+          <div role="table" aria-label="Game history">
+            <div className="cr-tr cr-th" role="row">
+              <span role="columnheader">Date</span>
+              <span role="columnheader">Result</span>
+              <span role="columnheader" className="cr-r">Groups</span>
+              <span role="columnheader" className="cr-r">Time</span>
+              <span role="columnheader" className="cr-r">Rating</span>
+              <span role="columnheader" className="cr-r"><span className="pf-sr">Guesses</span></span>
+            </div>
+            {history.map((game, index) => (
+              <HistoryRow
+                key={game._id || index}
+                game={game}
+                open={expandedGame === index}
+                onToggle={() => setExpandedGame(expandedGame === index ? null : index)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };
