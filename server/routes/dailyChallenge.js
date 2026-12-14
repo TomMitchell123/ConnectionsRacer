@@ -222,7 +222,7 @@ const recordResult = async (challenge, attempt) => {
   const updated = await DailyChallenge.findOneAndUpdate(
     { _id: challenge._id },
     { $push: { leaderboard: entry }, $inc: inc },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (updated && updated.totalSolves) {
     await DailyChallenge.updateOne({ _id: challenge._id }, { $set: { averageTime: updated.totalSolveTime / updated.totalSolves } });

@@ -19,7 +19,7 @@
     "express": "^4.18.2",
     "express-rate-limit": "^7.5.0",
     "jsonwebtoken": "^9.0.0",
-    "mongoose": "^7.0.3",
+    "mongoose": "^9.13.0",
     "nodemailer": "^10.6.1",
     "passport": "^0.6.0",
     "passport-google-oauth20": "^2.0.0",
@@ -29,6 +29,6 @@
     "nodemon": "^2.0.22"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   }
 }

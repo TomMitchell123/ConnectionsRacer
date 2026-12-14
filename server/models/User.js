@@ -103,44 +103,16 @@ const UserSchema = new Schema({
   }
 });
 
-// Hash password before saving
-UserSchema.pre('save', async function(next) {
-  const user = this;
-  
-  // Only hash the password if it's modified or new
-  if (user.isModified('password')) {
-    try {
-      // Generate salt
-      const salt = await bcrypt.genSalt(10);
-      
-      // Hash password
-      const hash = await bcrypt.hash(user.password, salt);
-      
-      // Replace plain text password with hash
-      user.password = hash;
-    } catch (error) {
-      return next(error);
-    }
+// Hash the password and keep usernames unique before saving.
+// Mongoose 9 hooks are plain async functions: throwing an error aborts the save.
+UserSchema.pre('save', async function() {
+  if (this.isModified('password')) {
+    this.password = await bcrypt.hash(this.password, await bcrypt.genSalt(10));
   }
-
-  // Check username uniqueness if it's modified
-  if (user.isModified('username')) {
-    try {
-      const existingUser = await this.constructor.findOne({ 
-        username: this.username,
-        _id: { $ne: this._id } // Exclude the current user
-      });
-      
-      if (existingUser) {
-        const error = new Error('Username already exists');
-        return next(error);
-      }
-    } catch (error) {
-      return next(error);
-    }
+  if (this.isModified('username')) {
+    const taken = await this.constructor.exists({ username: this.username, _id: { $ne: this._id } });
+    if (taken) throw new Error('Username already exists');
   }
-
-  next();
 });
 
 // Method to compare passwords

@@ -194,7 +194,7 @@ const drawFromDeck = async () => {
     const taken = await PuzzleDeck.findOneAndUpdate(
       { _id: DECK_ID, version: deck.version, $expr: { $lt: ['$pos', { $size: '$order' }] } },
       { $inc: { pos: 1 } },
-      { new: false },
+      { returnDocument: 'before' },
     ).lean();
     if (taken) return taken.order[taken.pos];
   }
