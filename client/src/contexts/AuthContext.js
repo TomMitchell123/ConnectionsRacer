@@ -7,16 +7,19 @@ const AuthContext = createContext();
 
 axios.defaults.baseURL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
-// The Google login callback redirects to /login?token=<jwt>. Take the token out of
+// The Google login callback redirects to /login#token=<jwt> (older servers used ?token=). Take it out of
 // the address bar when this module loads, before the router, analytics or any
 // component sees the URL. Other query parameters are kept.
 function takeTokenFromUrl() {
   if (typeof window === 'undefined') return null;
   try {
     const url = new URL(window.location.href);
-    const urlToken = url.searchParams.get('token');
+    const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const urlToken = hashParams.get('token') || url.searchParams.get('token');
     if (!urlToken) return null;
     url.searchParams.delete('token');
+    hashParams.delete('token');
+    url.hash = hashParams.toString();
     window.history.replaceState(window.history.state, document.title, url.pathname + url.search + url.hash);
     localStorage.setItem('token', urlToken);
     localStorage.removeItem('isGuest');

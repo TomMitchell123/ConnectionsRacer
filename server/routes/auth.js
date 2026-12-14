@@ -1,306 +1,185 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const auth = require('../middleware/auth');
-const User = require('../models/User');
-const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const passport = require('passport');
-const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const rateLimit = require('express-rate-limit');
-require('../config/passport'); // Make sure this is imported
+const User = require('../models/User');
+const auth = require('../middleware/auth');
+const { signUserToken, newLinkToken, hashLinkToken } = require('../utils/authToken');
+require('../config/passport'); // the one Google strategy lives there
 
-// Configure rate limiters
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // 5 login attempts per window per IP
-  message: { message: 'Too many login attempts, please try again after 15 minutes' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-const registerLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 3, // 3 registration attempts per hour per IP
-  message: { message: 'Too many registration attempts, please try again after an hour' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-const passwordResetLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 3, // 3 password reset requests per hour per IP
-  message: { message: 'Too many password reset requests, please try again after an hour' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-// Configure nodemailer with secure options
-const transporter = nodemailer.createTransport({
-  service: process.env.EMAIL_SERVICE || 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD
-  },
-  tls: {
-    rejectUnauthorized: true // Changed to true for production security
-  }
-});
-
-// Configure Google Strategy
-passport.use(new GoogleStrategy({
-    clientID: process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: "/api/auth/google/callback"
-  },
-  async (accessToken, refreshToken, profile, done) => {
-    try {
-      // Check if user exists
-      let user = await User.findOne({ googleId: profile.id });
-      
-      if (!user) {
-        // Check if user exists with same email
-        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : '';
-        if (email) {
-          user = await User.findOne({ email });
-          
-          if (user) {
-            // Update existing user with Google ID
-            user.googleId = profile.id;
-            await user.save();
-            return done(null, user);
-          }
-        }
-        
-        // Create new user with a random password
-        const randomPassword = crypto.randomBytes(16).toString('hex');
-        
-        // Create new user
-        user = new User({
-          username: profile.displayName,
-          email: profile.emails[0].value,
-          googleId: profile.id,
-          isVerified: true, // Google users are automatically verified
-          emailVerified: true,
-          password: randomPassword // Add a random password
-        });
-        await user.save();
-      }
-      
-      return done(null, user);
-    } catch (err) {
-      console.error("Google auth error:", err);
-      return done(err, null);
-    }
-  }
-));
-
-// Generate JWT token
-const generateToken = (user) => {
-  return jwt.sign(
-    { user: { id: user.id, username: user.username } },
-    process.env.JWT_SECRET,
-    { expiresIn: '7d' }
-  );
+// ---------- input checks ----------
+// Every value from the request is checked to be a plain string before it reaches a query.
+// An object such as { "$ne": null } would otherwise be read by MongoDB as an operator.
+const str = (v, max = 256) => (typeof v === 'string' && v.length <= max ? v : null);
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
+const usernameError = (u) => {
+  if (!u) return 'Username is required';
+  if (/^guest_/i.test(u)) return "Username cannot start with 'guest_'";
+  if (!USERNAME_RE.test(u)) return 'Username must be 3 to 20 letters, numbers or underscores';
+  return null;
+};
+const passwordError = (p) => {
+  if (!p) return 'Password is required';
+  if (p.length < 8) return 'Password must be at least 8 characters';
+  if (p.length > 128) return 'Password cannot exceed 128 characters';
+  return null;
 };
 
-// Google OAuth routes
-router.get('/google', 
-  passport.authenticate('google', { 
-    scope: ['profile', 'email'],
-    session: false 
-  })
-);
+// ---------- rate limits (per client IP; needs app 'trust proxy', see index.js) ----------
+const limiter = (windowMs, max, message) => rateLimit({
+  windowMs, max, message: { message }, standardHeaders: true, legacyHeaders: false,
+});
+const loginLimiter = limiter(15 * 60 * 1000, 10, 'Too many login attempts, please try again after 15 minutes');
+const registerLimiter = limiter(60 * 60 * 1000, 5, 'Too many registration attempts, please try again after an hour');
+const emailLimiter = limiter(60 * 60 * 1000, 5, 'Too many email requests, please try again after an hour');
+const tokenLimiter = limiter(15 * 60 * 1000, 30, 'Too many attempts, please try again later');
 
-router.get('/google/callback', 
-  passport.authenticate('google', { 
-    failureRedirect: process.env.CLIENT_URL+"/login" || 'http://localhost:3000/login',
-    session: false 
-  }),
+// ---------- email ----------
+const transporter = nodemailer.createTransport({
+  service: process.env.EMAIL_SERVICE || 'gmail',
+  auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASSWORD },
+  tls: { rejectUnauthorized: true },
+});
+
+const clientUrl = () => process.env.CLIENT_URL || 'http://localhost:3000';
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const P = 'font-size: 16px; line-height: 1.5; color: #4a4a4a;';
+const sendLinkEmail = ({ to, username, subject, heading, lines, button, url, expires, footer }) => {
+  const name = escapeHtml(username);
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 5px;">
+      <div style="text-align: center; margin-bottom: 20px;"><h1 style="color: #4a4a4a;">${escapeHtml(heading)}</h1></div>
+      <p style="${P}">Hi ${name},</p>
+      ${lines.map((l) => `<p style="${P}">${escapeHtml(l)}</p>`).join('\n      ')}
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="${escapeHtml(url)}" style="background-color: #4285f4; color: white; padding: 16px 32px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block; font-size: 18px;">${escapeHtml(button)}</a>
+      </div>
+      <p style="${P}">If the button doesn't work, you can copy and paste this link into your browser:</p>
+      <p style="font-size: 14px; line-height: 1.5; color: #4a4a4a; word-break: break-all; background-color: #f5f5f5; padding: 10px; border-radius: 4px;">${escapeHtml(url)}</p>
+      <p style="${P}">This link will expire in ${escapeHtml(expires)}.</p>
+      ${footer ? `<p style="${P}">${escapeHtml(footer)}</p>` : ''}
+      <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+        <p style="font-size: 14px; color: #777777;">Best,<br>The Connections Racer Team</p>
+      </div>
+    </div>`;
+  const text = `Hi ${username},\n\n${lines.join('\n\n')}\n\n${url}\n\nThis link will expire in ${expires}.${footer ? `\n\n${footer}` : ''}\n\nBest,\nThe Connections Racer Team`;
+  return transporter.sendMail({ from: `"Connections Racer" <${process.env.EMAIL_USER}>`, to, subject, html, text });
+};
+
+// Sets a fresh verification token on the user (not saved) and returns the raw token.
+const setVerification = (user, hours) => {
+  const token = newLinkToken();
+  user.verificationToken = hashLinkToken(token);
+  user.verificationExpires = Date.now() + hours * 3600000;
+  return token;
+};
+
+const sendVerification = (user, token, hours, intro) => sendLinkEmail({
+  to: user.email,
+  username: user.username,
+  subject: 'Verify your Connections Racer account',
+  heading: intro ? 'Welcome to Connections Racer!' : 'Email Verification',
+  lines: intro
+    ? ['Thank you for joining Connections Racer!', 'To complete your registration, please verify your email address by clicking the button below:']
+    : ['Please verify your email address by clicking the button below:'],
+  button: 'Verify my email',
+  url: `${clientUrl()}/verify-email/${token}`,
+  expires: hours === 1 ? '1 hour' : `${hours} hours`,
+});
+
+// ---------- Google OAuth ----------
+const loginUrl = () => `${clientUrl()}/login`;
+
+router.get('/google', passport.authenticate('google', { scope: ['profile', 'email'], session: false }));
+
+router.get('/google/callback',
+  passport.authenticate('google', { failureRedirect: loginUrl(), session: false }),
   (req, res) => {
     try {
-      // Generate token
-      const token = generateToken(req.user);
-      
-      // Redirect to client with token
-      res.redirect(`${process.env.CLIENT_URL+"/login" || 'http://localhost:3000/login'}?token=${token}`);
+      // The token goes in the fragment, which browsers never send to a server, so it stays
+      // out of GitHub Pages and Cloudflare logs. The client also still accepts ?token=.
+      res.redirect(`${loginUrl()}#token=${encodeURIComponent(signUserToken(req.user))}`);
     } catch (error) {
-      console.error('Google auth error:', error);
-      res.redirect(process.env.CLIENT_URL+"/login" || 'http://localhost:3000/login');
+      console.error('Google auth error:', error.message);
+      res.redirect(loginUrl());
     }
-  }
-);
+  });
 
-// @route   POST api/auth/register
-// @desc    Register a user
-// @access  Public
+// ---------- register ----------
 router.post('/register', registerLimiter, async (req, res) => {
-  console.log('Register request:', req.body);
-  const { username, email, password } = req.body;
+  const username = str(req.body.username, 64);
+  const email = (str(req.body.email, 254) || '').trim();
+  const password = str(req.body.password, 1024);
+
+  const problem = usernameError(username)
+    || (!EMAIL_RE.test(email) ? 'Please enter a valid email address' : null)
+    || passwordError(password);
+  if (problem) return res.status(400).json({ message: problem });
 
   try {
-    // Check if user already exists
-    let user = await User.findOne({ username });
-    if (user) {
-      console.log('User already exists:', username);
-      return res.status(400).json({ message: 'User already exists' });
-    }
+    if (await User.exists({ username })) return res.status(400).json({ message: 'User already exists' });
+    if (await User.exists({ email })) return res.status(400).json({ message: 'Email already in use' });
 
-    // Check if email is already in use
-    if (email) {
-      user = await User.findOne({ email });
-      if (user) {
-        return res.status(400).json({ message: 'Email already in use' });
-      }
-    }
-    
-    // Generate verification token if email is provided
-    let verificationToken = null;
-    let verificationExpires = null;
-    
-    if (email) {
-      verificationToken = crypto.randomBytes(20).toString('hex');
-      verificationExpires = Date.now() + 24 * 3600000; // 24 hours
-    }
-    
-    // Create new user
-    user = new User({
-      username,
-      email: email || '',
-      password,
-      verificationToken,
-      verificationExpires,
-      emailVerified: false, // Default to false
-      googleId: req.user?.googleId,
-      isVerified: req.user?.isVerified
-    });
-    
-    // Save user first
+    const user = new User({ username, email, password, emailVerified: false });
+    const token = setVerification(user, 24);
     await user.save();
-    console.log(`[DEBUG] User saved: ${username}`, {
-      id: user._id,
-      rating: user.rating,
-      gamesPlayed: user.gamesPlayed,
-      wins: user.wins,
-      gameHistoryLength: user.gameHistory ? user.gameHistory.length : 0
-    });
-    
-    // Try to send verification email, but don't fail registration if it fails
-    if (email && verificationToken) {
-      try {
-        const verificationUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/verify-email/${verificationToken}`;
-        
-        await transporter.sendMail({
-          from: `"Connections Racer" <${process.env.EMAIL_USER}>`,
-          to: email,
-          subject: 'Verify your Connections Racer account',
-          html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 5px;">
-              <div style="text-align: center; margin-bottom: 20px;">
-                <h1 style="color: #4a4a4a;">Welcome to Connections Racer!</h1>
-              </div>
-              <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">Hi ${user.username},</p>
-              <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">Thank you for joining Connections Racer! We're excited to have you on board.</p>
-              <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">To complete your registration, please verify your email address by clicking the button below:</p>
-              <div style="text-align: center; margin: 30px 0;">
-                <a href="${verificationUrl}" style="background-color: #4285f4; color: white; padding: 16px 32px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block; font-size: 18px;">Verify my email</a>
-              </div>
-              <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">If the button doesn't work, you can copy and paste this link into your browser:</p>
-              <p style="font-size: 14px; line-height: 1.5; color: #4a4a4a; word-break: break-all; background-color: #f5f5f5; padding: 10px; border-radius: 4px;">${verificationUrl}</p>
-              <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">This link will expire in 24 hours.</p>
-              <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
-                <p style="font-size: 14px; color: #777777;">Best,<br>The Connections Racer Team</p>
-              </div>
-            </div>
-          `,
-          text: `Hi ${user.username},\n\nThank you for joining Connections Racer!\n\nTo complete your registration, please verify your email address by visiting this link: ${verificationUrl}\n\nThis link will expire in 24 hours.\n\nBest,\nThe Connections Racer Team`
-        });
-        console.log(`Verification email sent to ${email}`);
-      } catch (emailErr) {
-        console.error('Server error during email sending:', emailErr.message);
-        // Continue with registration even if email fails
-      }
+
+    try {
+      await sendVerification(user, token, 24, true);
+    } catch (emailErr) {
+      console.error('Verification email failed:', emailErr.message);
     }
-    
-    // Return success but don't include a token
-    return res.status(201).json({ 
-      success: true, 
+    return res.status(201).json({
+      success: true,
       message: 'Registration successful! Please check your email to verify your account.',
-      requiresVerification: !!email
+      requiresVerification: true,
     });
-    
   } catch (err) {
+    if (err && err.code === 11000) return res.status(400).json({ message: 'User already exists' });
     console.error('Server error during registration:', err.message);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-// @route   POST api/auth/login
-// @desc    Authenticate user & get token
-// @access  Public
+// ---------- login ----------
+const DUMMY_HASH = bcrypt.hashSync('no account has this password', 10);
 router.post('/login', loginLimiter, async (req, res) => {
   try {
-    const { usernameOrEmail, password } = req.body;
-    
-    // Find user by username or email
-    const user = await User.findOne({
-      $or: [
-        { username: usernameOrEmail },
-        { email: usernameOrEmail }
-      ]
-    });
-    
-    if (!user) {
-      return res.status(400).json({ msg: 'Invalid credentials' });
-    }
-    
-    // Check if email is verified
+    const usernameOrEmail = str(req.body.usernameOrEmail, 254);
+    const password = str(req.body.password, 1024);
+    if (!usernameOrEmail || !password) return res.status(400).json({ msg: 'Invalid credentials' });
+
+    const user = await User.findOne({ $or: [{ username: usernameOrEmail }, { email: usernameOrEmail }] });
+    // Compare against a dummy hash when there is no user, so timing does not reveal accounts.
+    const hash = user && user.password ? user.password : DUMMY_HASH;
+    const isMatch = await bcrypt.compare(password, hash);
+    if (!user || !isMatch) return res.status(400).json({ msg: 'Invalid credentials' });
+
+    // Only after the password checks out do we say anything about the account.
     if (!user.emailVerified) {
       return res.status(400).json({
         msg: 'Please verify your email before logging in.',
         requiresVerification: true,
-        email: user.email
+        email: user.email,
       });
     }
-    
-    // Check password
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(400).json({ msg: 'Invalid credentials' });
-    }
-    
-    // Create and return JWT token
-    const payload = {
-      user: {
-        id: user.id
-      }
-    };
-    
-    jwt.sign(
-      payload,
-      process.env.JWT_SECRET,
-      { expiresIn: '7d' },
-      (err, token) => {
-        if (err) throw err;
-        res.json({ token });
-      }
-    );
+    res.json({ token: signUserToken(user) });
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send('Server error');
+    console.error('Login error:', err.message);
+    res.status(500).json({ msg: 'Server error' });
   }
 });
 
-// @route   GET api/auth/user
-// @desc    Get user data
-// @access  Private
+// ---------- current user ----------
 router.get('/user', auth, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('-password -resetPasswordToken -resetPasswordExpires -verificationToken');
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
+    const user = await User.findById(req.user.id)
+      .select('-password -resetPasswordToken -resetPasswordExpires -verificationToken -verificationTokenUsed -tokenVersion');
+    if (!user) return res.status(404).json({ message: 'User not found' });
     res.json(user);
   } catch (err) {
     console.error('Error in /api/auth/user:', err.message);
@@ -308,266 +187,122 @@ router.get('/user', auth, async (req, res) => {
   }
 });
 
-// @route   POST api/auth/verify-email
-// @desc    Send email verification
-// @access  Private
-router.post('/verify-email', auth, async (req, res) => {
+// ---------- email verification ----------
+router.post('/verify-email', auth, emailLimiter, async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    
-    // Generate verification token
-    const token = crypto.randomBytes(20).toString('hex');
-    user.verificationToken = token;
-    user.verificationExpires = Date.now() + 3600000; // 1 hour
-    
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (user.emailVerified) return res.json({ message: 'Email already verified' });
+    const token = setVerification(user, 1);
     await user.save();
-    
-    // Send verification email
-    const verificationUrl = `${process.env.CLIENT_URL}/verify-email/${token}`;
-    const mailOptions = {
-      to: user.email,
-      from: `"Connections Racer" <${process.env.EMAIL_USER}>`,
-      subject: 'Connections Racer - Email Verification',
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 5px;">
-          <div style="text-align: center; margin-bottom: 20px;">
-            <h1 style="color: #4a4a4a;">Email Verification</h1>
-          </div>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">Hi ${user.username},</p>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">Please verify your email address by clicking the button below:</p>
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="${verificationUrl}" style="background-color: #4285f4; color: white; padding: 16px 32px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block; font-size: 18px;">Verify my email</a>
-          </div>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">If the button doesn't work, you can copy and paste this link into your browser:</p>
-          <p style="font-size: 14px; line-height: 1.5; color: #4a4a4a; word-break: break-all; background-color: #f5f5f5; padding: 10px; border-radius: 4px;">${verificationUrl}</p>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">This link will expire in 1 hour.</p>
-          <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
-            <p style="font-size: 14px; color: #777777;">Best,<br>The Connections Racer Team</p>
-          </div>
-        </div>
-      `,
-      text: `Hi ${user.username},\n\nPlease click on the following link to verify your email: ${verificationUrl}\n\nThis link will expire in 1 hour.\n\nBest,\nThe Connections Racer Team`
-    };
-    
-    await transporter.sendMail(mailOptions);
+    await sendVerification(user, token, 1, false);
     res.json({ message: 'Verification email sent' });
   } catch (err) {
-    console.error('Error sending verification email:', err);
+    console.error('Error sending verification email:', err.message);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-// @route   GET api/auth/verify-email/:token
-// @desc    Verify user email
-// @access  Public
-router.get('/verify-email/:token', async (req, res) => {
+router.get('/verify-email/:token', tokenLimiter, async (req, res) => {
   try {
-    const { token } = req.params;
-    
-    // First check if any user has this token
-    const user = await User.findOne({ verificationToken: token });
-    
-    // If no user found with this token, check if any user was already verified with this token
+    const hashed = hashLinkToken(req.params.token);
+    const user = await User.findOne({ verificationToken: hashed });
     if (!user) {
-      // Look for a user that might have been verified with this token already
-      const verifiedUser = await User.findOne({ 
-        verificationTokenUsed: token,
-        emailVerified: true
-      });
-      
-      if (verifiedUser) {
-        // This token was already used successfully
+      // Clicking the same link twice is fine.
+      if (await User.exists({ verificationTokenUsed: hashed, emailVerified: true })) {
         return res.json({ message: 'Email verified successfully' });
       }
-      
       return res.status(400).json({ message: 'Invalid or expired verification token' });
     }
-    
-    // Check if token is expired
     if (user.verificationExpires && user.verificationExpires < Date.now()) {
       return res.status(400).json({ message: 'Verification token has expired' });
     }
-    
-    // Store the used token for future reference
-    user.verificationTokenUsed = user.verificationToken;
+    user.verificationTokenUsed = hashed;
     user.verificationToken = undefined;
     user.verificationExpires = undefined;
     user.emailVerified = true;
-    
     await user.save();
-    console.log(`[DEBUG] User saved: ${user.username}`, {
-      id: user._id,
-      rating: user.rating,
-      gamesPlayed: user.gamesPlayed,
-      wins: user.wins,
-      gameHistoryLength: user.gameHistory ? user.gameHistory.length : 0
-    });
-    
     return res.json({ message: 'Email verified successfully' });
   } catch (err) {
-    console.error('Error verifying email:', err);
+    console.error('Error verifying email:', err.message);
     return res.status(500).json({ message: 'Server error' });
   }
 });
 
-// @route   POST api/auth/forgot-password
-// @desc    Request password reset
-// @access  Public
-router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
-  try {
-    const { email } = req.body;
-    
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(404).json({ message: 'No account with that email exists' });
-    }
-    
-    // Generate reset token
-    const token = crypto.randomBytes(20).toString('hex');
-    user.resetPasswordToken = token;
-    user.resetPasswordExpires = Date.now() + 3600000; // 1 hour
-    
-    await user.save();
-    
-    // Send reset email
-    const resetUrl = `${process.env.CLIENT_URL}/reset-password/${token}`;
-    const mailOptions = {
-      to: user.email,
-      from: `"Connections Racer" <${process.env.EMAIL_USER}>`,
-      subject: 'Connections Racer - Password Reset',
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 5px;">
-          <div style="text-align: center; margin-bottom: 20px;">
-            <h1 style="color: #4a4a4a;">Password Reset</h1>
-          </div>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">Hi ${user.username},</p>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">We received a request to reset your password for your Connections Racer account.</p>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">To reset your password, please click the button below:</p>
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="${resetUrl}" style="background-color: #4285f4; color: white; padding: 16px 32px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block; font-size: 18px;">Reset Password</a>
-          </div>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">If the button doesn't work, you can copy and paste this link into your browser:</p>
-          <p style="font-size: 14px; line-height: 1.5; color: #4a4a4a; word-break: break-all; background-color: #f5f5f5; padding: 10px; border-radius: 4px;">${resetUrl}</p>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">This link will expire in 1 hour.</p>
-          <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">If you didn't request this password reset, you can safely ignore this email.</p>
-          <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
-            <p style="font-size: 14px; color: #777777;">Best regards,<br>The Connections Racer Team</p>
-          </div>
-        </div>
-      `,
-      text: `Hi ${user.username},\n\nWe received a request to reset your password for your Connections Racer account.\n\nTo reset your password, please visit this link: ${resetUrl}\n\nThis link will expire in 1 hour.\n\nIf you didn't request this password reset, you can safely ignore this email.\n\nBest,\nThe Connections Racer Team`
-    };
-    
-    await transporter.sendMail(mailOptions);
-    res.json({ message: 'Password reset email sent' });
-  } catch (err) {
-    console.error('Error requesting password reset:', err);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// @route   POST api/auth/reset-password/:token
-// @desc    Reset password with token
-// @access  Public
-router.post('/reset-password/:token', async (req, res) => {
-  try {
-    const { password } = req.body;
-    
-    const user = await User.findOne({
-      resetPasswordToken: req.params.token,
-      resetPasswordExpires: { $gt: Date.now() }
-    });
-    
-    if (!user) {
-      return res.status(400).json({ message: 'Invalid or expired token' });
-    }
-    
-    // Set new password
-    user.password = password;
-    user.resetPasswordToken = undefined;
-    user.resetPasswordExpires = undefined;
-    
-    await user.save();
-    
-    res.json({ message: 'Password reset successful' });
-  } catch (err) {
-    console.error('Error resetting password:', err);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// @route   POST api/auth/resend-verification
-// @desc    Resend verification email
-// @access  Public
-router.post('/resend-verification', async (req, res) => {
-  const { email } = req.body;
-  
+// Same answer whether or not the address has an account, so this cannot be used to find accounts.
+const RESEND_REPLY = { message: 'If that address has an unverified account, a new verification email is on its way.' };
+router.post('/resend-verification', emailLimiter, async (req, res) => {
+  const email = (str(req.body.email, 254) || '').trim();
+  if (!email) return res.json(RESEND_REPLY);
   try {
     const user = await User.findOne({ email });
-    
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
+    if (user && !user.emailVerified) {
+      const token = setVerification(user, 24);
+      await user.save();
+      await sendVerification(user, token, 24, true).catch((e) => console.error('Resend verification failed:', e.message));
     }
-    
-    if (user.emailVerified) {
-      return res.status(400).json({ message: 'Email already verified' });
-    }
-    
-    // Generate new verification token
-    const verificationToken = crypto.randomBytes(20).toString('hex');
-    const verificationExpires = Date.now() + 24 * 3600000; // 24 hours
-    
-    user.verificationToken = verificationToken;
-    user.verificationExpires = verificationExpires;
-    await user.save();
-    console.log(`[DEBUG] User saved: ${user.username}`, {
-      id: user._id,
-      rating: user.rating,
-      gamesPlayed: user.gamesPlayed,
-      wins: user.wins,
-      gameHistoryLength: user.gameHistory ? user.gameHistory.length : 0
-    });
-    
-    const verificationUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/verify-email/${verificationToken}`;
-    
-    try {
-      await transporter.sendMail({
-        from: `"Connections Racer" <${process.env.EMAIL_USER}>`,
-        to: email,
-        subject: 'Verify your Connections Racer account',
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 5px;">
-            <div style="text-align: center; margin-bottom: 20px;">
-              <h1 style="color: #4a4a4a;">Email Verification</h1>
-            </div>
-            <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">Hi ${user.username},</p>
-            <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">Thank you for joining Connections Racer!</p>
-            <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">To complete your registration, please verify your email address by clicking the button below:</p>
-            <div style="text-align: center; margin: 30px 0;">
-              <a href="${verificationUrl}" style="background-color: #4285f4; color: white; padding: 16px 32px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block; font-size: 18px;">Verify my email</a>
-            </div>
-            <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">If the button doesn't work, you can copy and paste this link into your browser:</p>
-            <p style="font-size: 14px; line-height: 1.5; color: #4a4a4a; word-break: break-all; background-color: #f5f5f5; padding: 10px; border-radius: 4px;">${verificationUrl}</p>
-            <p style="font-size: 16px; line-height: 1.5; color: #4a4a4a;">This link will expire in 24 hours.</p>
-            <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
-              <p style="font-size: 14px; color: #777777;">Best,<br>The Connections Racer Team</p>
-            </div>
-          </div>
-        `,
-        text: `Hi ${user.username},\n\nThank you for joining Connections Racer!\n\nTo complete your registration, please verify your email address by visiting this link: ${verificationUrl}\n\nThis link will expire in 24 hours.\n\nBest,\nThe Connections Racer Team`
-      });
-      res.json({ message: 'Verification email sent' });
-    } catch (emailErr) {
-      console.error('Server error during resend verification:', emailErr.message);
-      res.status(500).json({ message: 'Failed to send verification email' });
-    }
+    res.json(RESEND_REPLY);
   } catch (err) {
     console.error('Server error during resend verification:', err.message);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-module.exports = router; 
+// ---------- password reset ----------
+const RESET_REPLY = { message: 'If an account uses that email, a password reset link is on its way.' };
+router.post('/forgot-password', emailLimiter, async (req, res) => {
+  const email = (str(req.body.email, 254) || '').trim();
+  if (!email) return res.json(RESET_REPLY);
+  try {
+    const user = await User.findOne({ email });
+    if (user) {
+      const token = newLinkToken();
+      user.resetPasswordToken = hashLinkToken(token);
+      user.resetPasswordExpires = Date.now() + 3600000;
+      await user.save();
+      await sendLinkEmail({
+        to: user.email,
+        username: user.username,
+        subject: 'Connections Racer - Password Reset',
+        heading: 'Password Reset',
+        lines: ['We received a request to reset your password for your Connections Racer account.', 'To reset your password, please click the button below:'],
+        button: 'Reset Password',
+        url: `${clientUrl()}/reset-password/${token}`,
+        expires: '1 hour',
+        footer: "If you didn't request this password reset, you can safely ignore this email.",
+      }).catch((e) => console.error('Reset email failed:', e.message));
+    }
+    res.json(RESET_REPLY);
+  } catch (err) {
+    console.error('Error requesting password reset:', err.message);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+router.post('/reset-password/:token', tokenLimiter, async (req, res) => {
+  try {
+    const password = str(req.body.password, 1024);
+    const problem = passwordError(password);
+    if (problem) return res.status(400).json({ message: problem });
+
+    const user = await User.findOne({
+      resetPasswordToken: hashLinkToken(req.params.token),
+      resetPasswordExpires: { $gt: Date.now() },
+    });
+    if (!user) return res.status(400).json({ message: 'Invalid or expired token' });
+
+    user.password = password;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    // Following the emailed link proves the address, and every older session ends.
+    user.emailVerified = true;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    await user.save();
+    res.json({ message: 'Password reset successful' });
+  } catch (err) {
+    console.error('Error resetting password:', err.message);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+module.exports = router;

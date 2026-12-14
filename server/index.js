@@ -7,7 +7,6 @@ const cors = require('cors');
 const http = require('http');
 const socketIo = require('socket.io');
 const passport = require('passport');
-const cookieParser = require('cookie-parser');
 require('./config/passport'); // Import passport config
 
 // Import routes
@@ -57,8 +56,20 @@ app.use(express.json({ limit: '16kb' }));
 // Initialize Passport
 app.use(passport.initialize());
 
-// Add cookie parser middleware
-app.use(cookieParser());
+// Render puts one proxy in front of the app. Trusting exactly that hop makes req.ip the real
+// client address, so rate limits apply per visitor instead of to everyone at once.
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+  });
+  next();
+});
 
 
 // Connect to MongoDB

@@ -1,64 +1,70 @@
+// The one Google sign-in strategy (routes/auth.js only mounts the routes).
+const crypto = require('crypto');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 
+// A username for a new Google account: letters, numbers and underscores from the Google name,
+// 3 to 20 characters, never starting with guest_, and not taken.
+const usernameFor = async (displayName) => {
+  let base = String(displayName || '').normalize('NFKD').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
+  if (base.length < 3 || /^guest_/i.test(base)) base = 'player';
+  for (let i = 0; i < 20; i++) {
+    const name = i === 0 ? base : `${base.slice(0, 15)}${crypto.randomInt(1000, 99999)}`;
+    if (!(await User.exists({ username: name }))) return name;
+  }
+  return `player${crypto.randomInt(1e6, 1e9)}`;
+};
+
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: "/api/auth/google/callback",
-    proxy: true
+    callbackURL: '/api/auth/google/callback',
+    proxy: true,
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
-      // Check if user already exists
-      let user = await User.findOne({ googleId: profile.id });
-      
-      if (user) {
-        return done(null, user);
-      }
-      
-      // Check if user exists with same email
-      const email = profile.emails && profile.emails[0] ? profile.emails[0].value : '';
+      const existing = await User.findOne({ googleId: String(profile.id) });
+      if (existing) return done(null, existing);
+
+      // Only trust an email address Google says it has verified.
+      const entry = (profile.emails || []).find((e) => e && e.value && e.verified !== false);
+      const verifiedByGoogle = profile._json && profile._json.email_verified === true;
+      const email = entry && verifiedByGoogle ? String(entry.value) : '';
+
       if (email) {
-        user = await User.findOne({ email });
-        
+        const user = await User.findOne({ email });
         if (user) {
-          // Update existing user with Google ID
-          user.googleId = profile.id;
+          if (!user.emailVerified) {
+            // Someone registered this address without proving it. The real owner just did, so
+            // they get the account, and the password the other person chose stops working.
+            user.password = crypto.randomBytes(32).toString('hex');
+            user.emailVerified = true;
+            user.verificationToken = undefined;
+            user.verificationExpires = undefined;
+            user.tokenVersion = (user.tokenVersion || 0) + 1;
+          }
+          user.googleId = String(profile.id);
           await user.save();
           return done(null, user);
         }
       }
-      
-      // Create new user
-      const newUser = new User({
-        googleId: profile.id,
-        username: profile.displayName,
-        email: email,
-        emailVerified: true, // Google users are pre-verified
-        avatar: profile.photos && profile.photos[0] ? profile.photos[0].value : ''
+
+      const user = new User({
+        googleId: String(profile.id),
+        username: await usernameFor(profile.displayName),
+        email: email || undefined,
+        emailVerified: !!email,
+        password: crypto.randomBytes(32).toString('hex'),
+        avatar: profile.photos && profile.photos[0] ? String(profile.photos[0].value) : '',
       });
-      
-      await newUser.save();
-      done(null, newUser);
+      await user.save();
+      return done(null, user);
     } catch (error) {
-      done(error, false);
+      console.error('Google auth error:', error.message);
+      return done(error, false);
     }
   }
 ));
 
-// Required for the OAuth flow
-passport.serializeUser((user, done) => {
-  done(null, user.id);
-});
-
-passport.deserializeUser(async (id, done) => {
-  try {
-    const user = await User.findById(id);
-    done(null, user);
-  } catch (error) {
-    done(error, null);
-  }
-});
-
-module.exports = passport; 
+module.exports = passport;

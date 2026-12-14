@@ -67,7 +67,7 @@ router.put('/update-username', auth, async (req, res) => {
     const userId = req.user.id;
     
     // Get the new username from the request body
-    const { newUsername } = req.body;
+    const newUsername = typeof req.body.newUsername === 'string' ? req.body.newUsername : '';
 
     
     // Check if username is provided

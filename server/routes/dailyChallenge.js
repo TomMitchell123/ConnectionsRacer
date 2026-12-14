@@ -4,8 +4,7 @@
 // Identity: a valid x-auth-token (or Authorization: Bearer) means a registered player; otherwise a
 // guestId (body, x-guest-id header, or ?guestId=) identifies a guest. One run per player per day.
 const express = require('express');
-const jwt = require('jsonwebtoken');
-const mongoose = require('mongoose');
+const { decodeUserToken } = require('../utils/authToken');
 const rateLimit = require('express-rate-limit');
 const DailyChallenge = require('../models/DailyChallenge');
 const DailyAttempt = require('../models/DailyAttempt');
@@ -23,9 +22,9 @@ const identify = (req) => {
   const raw = req.header('x-auth-token') || (req.header('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (raw) {
     try {
-      const decoded = jwt.verify(raw, process.env.JWT_SECRET);
-      const id = decoded && decoded.user && decoded.user.id;
-      if (typeof id === 'string' && mongoose.isValidObjectId(id)) return { userId: id, key: `u:${id}` };
+      // Signature check only (no database read): the daily only uses this to label a run.
+      const { id } = decodeUserToken(raw);
+      return { userId: id, key: `u:${id}` };
     } catch (_) { /* fall back to guest */ }
   }
   const guestId = [req.body && req.body.guestId, req.header('x-guest-id'), req.query.guestId]

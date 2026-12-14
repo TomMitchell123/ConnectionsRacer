@@ -11,7 +11,7 @@
 // - Guest ids are secrets. Players are identified to each other by playerId (the player subdocument id).
 const crypto = require('crypto');
 const mongoose = require('mongoose');
-const jwt = require('jsonwebtoken');
+const { verifyUserToken } = require('../utils/authToken');
 const Game = require('../models/Game');
 const User = require('../models/User');
 const ratingService = require('./ratingService');
@@ -559,11 +559,8 @@ module.exports = (io) => {
         try {
           let identity = null;
           if (typeof data.token === 'string' && data.token) {
-            const decoded = jwt.verify(data.token, process.env.JWT_SECRET);
-            const id = decoded && decoded.user && decoded.user.id;
-            if (typeof id !== 'string' || !mongoose.isValidObjectId(id)) throw new Error('bad token');
-            const user = await User.findById(id).select('username rating').lean();
-            if (!user) throw new Error('unknown user');
+            const user = await verifyUserToken(data.token, 'username rating');
+            const id = String(user._id);
             identity = { userId: id, isGuest: false, username: user.username, rating: user.rating };
           } else if (data.isGuest && validGuestId(data.guestId)) {
             identity = { userId: data.guestId, isGuest: true, username: guestName(data.guestId), rating: null };

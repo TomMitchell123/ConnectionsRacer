@@ -17,6 +17,11 @@ const UserSchema = new Schema({
     unique: true,
     sparse: true
   },
+  googleId: {
+    type: String,
+    index: true,
+    sparse: true
+  },
   emailVerified: {
     type: Boolean,
     default: false
@@ -35,6 +40,11 @@ const UserSchema = new Schema({
   password: {
     type: String,
     required: true
+  },
+  // Bumped on password reset; session tokens carrying an older value stop working.
+  tokenVersion: {
+    type: Number,
+    default: 0
   },
   avatar: {
     type: String
