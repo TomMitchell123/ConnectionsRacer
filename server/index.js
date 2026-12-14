@@ -99,4 +99,6 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5001;
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  // Pull newly published puzzles every few hours (see utils/puzzleBank.js).
+  require('./utils/puzzleBank').startAutoRefresh();
 }); 

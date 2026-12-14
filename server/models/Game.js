@@ -56,6 +56,7 @@ const GameSchema = new mongoose.Schema({
     categories: [String],
     connections: [[Number]],
     levels: [Number],
+    sourceId: Number,               // NYT puzzle number from the bank
   },
   nextRoomId: String,             // set by play_again: the rematch room
   startedAt: Date,

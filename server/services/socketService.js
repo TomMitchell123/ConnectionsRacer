@@ -319,7 +319,7 @@ module.exports = (io) => {
       return;
     }
     const now = new Date();
-    game.puzzle = generateConnectionsGame();
+    game.puzzle = await generateConnectionsGame();
     game.status = 'playing';
     game.startedAt = now;
     game.players.forEach((p) => {

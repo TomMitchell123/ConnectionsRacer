@@ -24,6 +24,7 @@ const dailyChallengeSchema = new mongoose.Schema({
     categories: [String],
     connections: [[Number]],
     levels: [Number],
+    sourceId: Number,               // NYT puzzle number from the bank
     difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
   },
   leaderboard: [leaderboardEntrySchema],
@@ -47,7 +48,7 @@ dailyChallengeSchema.statics.getTodaysChallenge = async function getTodaysChalle
   if (existing) return existing;
   const { generateConnectionsGame } = require('../utils/gameGenerator');
   try {
-    return await this.create({ date: today, puzzle: generateConnectionsGame(), leaderboard: [] });
+    return await this.create({ date: today, puzzle: await generateConnectionsGame(), leaderboard: [] });
   } catch (error) {
     // Two first requests of the day raced; the other one created it.
     if (error && error.code === 11000) return this.findOne({ date: today });
