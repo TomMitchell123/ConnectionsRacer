@@ -158,7 +158,8 @@ const HomePage = () => {
     socket,
     connected,
     checkActiveGame,
-    returnToActiveGame
+    returnToActiveGame,
+    currentGame
   } = useGame();
   const { checkIsAuthenticated, playAsGuest, isGuest } = useAuth();
   const [roomCode, setRoomCode] = useState('');
@@ -212,8 +213,17 @@ const HomePage = () => {
     <div className="cr-page home">
       {checkActiveGame() && (
         <section className="cr-card cr-card-pad cr-row-head home-active">
-          <p>You have an active game in progress</p>
-          <button type="button" className="cr-btn sm solid" onClick={returnToActiveGame}>Return to Game</button>
+          {currentGame.status === 'done' ? (
+            <>
+              <p>You are done. The others are still racing.</p>
+              <button type="button" className="cr-btn sm" onClick={returnToActiveGame}>Watch Race</button>
+            </>
+          ) : (
+            <>
+              <p>{currentGame.status === 'playing' ? 'Your race is still going' : 'You are still in a game lobby'}</p>
+              <button type="button" className="cr-btn sm solid" onClick={returnToActiveGame}>Return to Game</button>
+            </>
+          )}
         </section>
       )}
 

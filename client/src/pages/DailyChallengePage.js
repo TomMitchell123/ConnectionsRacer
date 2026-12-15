@@ -224,7 +224,8 @@ const DailyChallengePage = () => {
     const better = me && me.betterThan !== undefined ? me.betterThan : final.betterThan;
     const history = (final.history || []).map((h) => h.levels);
     const foundLevels = run ? run.foundGroups.map((g) => g.level) : [];
-    const missed = (final.solution || []).filter((g) => !foundLevels.includes(g.level));
+    // Every group, easiest first, so players always see the answers; the ones they did not find are tagged.
+    const missed = (final.solution || []).map((g) => ({ ...g, missed: !foundLevels.includes(g.level) }));
     const rows = ((board && board.leaderboard) || []).map((e) => ({
       key: `r${e.rank}`, rank: e.rank, name: e.username, color: colorFor(e.username), isYou: e.isMe,
       time: e.completionTime, solved: e.solved, found: e.categoriesFound,
@@ -274,6 +275,7 @@ const DailyChallengePage = () => {
         table={{ title: "Today's Leaderboard", kind: 'daily', rows }}
         history={history}
         missed={missed}
+        missedTitle="Answers"
         onCopy={() => copyText(share, 'Results copied')}
         actions={<button type="button" className="cr-btn" onClick={() => navigate('/')}>Back to Home</button>}
       />

@@ -243,6 +243,15 @@ const GameRoom = ({ roomId }) => {
     return (id) => map.get(id) || CAT[0];
   }, [game]);
 
+  // Once I have finished or run out of lives, the home page says so instead of "Return to Game".
+  const selfStatus = game && you ? (game.players.find((p) => p.playerId === you) || {}).status : null;
+  const gameStatus = game ? game.status : null;
+  useEffect(() => {
+    if (gameStatus === 'playing' && (selfStatus === 'completed' || selfStatus === 'out')) {
+      setCurrentGame({ roomId, status: 'done' });
+    }
+  }, [gameStatus, selfStatus, roomId, setCurrentGame]);
+
   const onLeave = async () => {
     await leaveGame(roomId);
     navigate('/');
@@ -276,7 +285,8 @@ const GameRoom = ({ roomId }) => {
     const solved = mine.status === 'completed';
     const history = (mine.submissions || []).map((s) => s.levels);
     const foundLevels = mine.foundLevels || [];
-    const missed = results.solution.filter((g) => !foundLevels.includes(g.level));
+    // Every group, easiest first, so players always see the answers; the ones they did not find are tagged.
+    const missed = results.solution.map((g) => ({ ...g, missed: !foundLevels.includes(g.level) }));
     let rating;
     if (!results.isRated) rating = { value: '-', label: 'Unrated game' };
     else if (typeof mine.ratingChange === 'number') {
@@ -319,6 +329,7 @@ const GameRoom = ({ roomId }) => {
         }}
         history={history}
         missed={missed}
+        missedTitle="Answers"
         onCopy={() => copyText(share, 'Results copied')}
         actions={(
           <>

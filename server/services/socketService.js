@@ -592,15 +592,17 @@ module.exports = (io) => {
           }
           if (socket.data.userId && socket.data.userId !== identity.userId) dropPresence();
           Object.assign(socket.data, identity);
-          socket.emit('authenticated', { userId: identity.userId, isGuest: identity.isGuest, username: identity.username });
-
-          // Point the client back at a game it is still part of.
+          // Find a game this player is still part of, so the client can point back at it (or forget a stale one).
           const key = socketKey(socket);
           const games = await Game.find({ ...memberQuery(socket), status: { $in: ACTIVE_STATUSES } })
             .sort({ updatedAt: -1 }).limit(5);
           const active = games.find((g) => {
             const p = findPlayer(g, key);
             return p && (g.status !== 'playing' || p.status === 'playing');
+          });
+          socket.emit('authenticated', {
+            userId: identity.userId, isGuest: identity.isGuest, username: identity.username,
+            activeRoomId: active ? active.roomId : null,
           });
           if (active) socket.emit('reconnected_to_game', { roomId: active.roomId, game: gameView(active) });
         } catch (error) {

@@ -69,9 +69,27 @@ export const GameProvider = ({ children }) => {
     });
     s.on('disconnect', () => { setConnected(false); setAuthed(false); });
     s.on('connect_error', () => setConnected(false));
-    s.on('authenticated', () => {
+    s.on('authenticated', (data) => {
       setAuthed(true);
       s.emit('get_public_games');
+      // The server says which game (if any) this player is still in. Forget a remembered game that has
+      // ended, unless its page is open (that page shows the results and manages its own state).
+      if (data && 'activeRoomId' in data && !data.activeRoomId) {
+        setCurrentGameState((cur) => {
+          if (!cur || pathRef.current === `/game/${cur.roomId}`) return cur;
+          try { sessionStorage.removeItem('currentGame'); } catch (_) { /* storage unavailable */ }
+          return null;
+        });
+      }
+    });
+    // A race can end while the player is on another page: drop the Return to Game banner then.
+    s.on('game_completed', (data) => {
+      if (!data || !data.roomId) return;
+      setCurrentGameState((cur) => {
+        if (!cur || cur.roomId !== data.roomId) return cur;
+        try { sessionStorage.removeItem('currentGame'); } catch (_) { /* storage unavailable */ }
+        return null;
+      });
     });
     s.on('auth_error', (data) => {
       setAuthed(false);
@@ -115,7 +133,8 @@ export const GameProvider = ({ children }) => {
     return true;
   }, [socket, connected, authed]);
 
-  const checkActiveGame = useCallback(() => currentGame !== null, [currentGame]);
+  // 'done': this player finished or ran out of lives and the others are still racing.
+  const checkActiveGame = useCallback(() => currentGame !== null && currentGame.status !== 'completed', [currentGame]);
 
   const returnToActiveGame = useCallback(() => {
     if (currentGame && currentGame.roomId) {

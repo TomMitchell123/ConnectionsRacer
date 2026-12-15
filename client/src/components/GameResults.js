@@ -8,7 +8,7 @@ import './GameResults.css';
 //            race rows:  { key, rank, name, color, isYou, foundLevels, time, lives }
 //            daily rows: { key, rank, name, color, isYou, time, solved, found }
 //   history: [[level, level, level, level], ...]  one row per guess
-//   missed:  [{ level, name, words }]
+//   missed:  [{ level, name, words, missed? }]  answer groups to show; missed: true adds a Missed tag
 //   history: null hides the Submission History box (spectators); missedTitle renames the answers box
 //   summary: optional { title, stats } second strip, e.g. how everyone did on today's daily
 const GameResults = ({ label, title, stats, table, history, missed, missedTitle = 'Missed Categories', summary, onCopy, actions }) => (
@@ -119,7 +119,7 @@ const GameResults = ({ label, title, stats, table, history, missed, missedTitle 
           <div className="results-missed">
             {missed.map((g) => (
               <div key={g.level} style={{ background: CAT[g.level] }}>
-                <b>{g.name}</b>
+                <b>{g.name}{g.missed && <em className="results-tag">Missed</em>}</b>
                 <span>{g.words.join(', ')}</span>
               </div>
             ))}
