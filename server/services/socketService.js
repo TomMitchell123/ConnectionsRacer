@@ -938,6 +938,10 @@ module.exports = (io) => {
         });
       }
       if (games.length) schedulePublicBroadcast();
+      // Disconnect grace timers do not survive a restart either. Start one for every seat in an active room:
+      // players who reconnect in time keep their seat, everyone else is removed (lobby) or forfeits (race).
+      const active = await Game.find({ status: { $in: ACTIVE_STATUSES } }).select('roomId players.userId players.guestId').lean();
+      for (const g of active) for (const p of g.players) scheduleGrace(g.roomId, playerKey(p));
     } catch (error) {
       console.error('Error removing orphaned bots:', error.message);
     }
