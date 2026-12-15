@@ -22,6 +22,7 @@ function Lobby({ roomId, game, you, onReady, onLeave, colorOf, watchers }) {
   const me = game.players.find((p) => p.playerId === you);
   const isReady = me && me.status === 'ready';
   const starting = game.status === 'starting';
+  const alone = game.players.length === 1 && !!me;
   const copy = () => copyText(roomId, 'Code copied');
   return (
     <div className="cr-page">
@@ -38,12 +39,16 @@ function Lobby({ roomId, game, you, onReady, onLeave, colorOf, watchers }) {
           </div>
           <div className="room-row room-actions">
             <button type="button" className={`cr-btn${isReady ? '' : ' solid'}`} onClick={() => onReady(!isReady)} disabled={!me}>
-              {isReady ? 'Not Ready' : 'Ready'}
+              {isReady ? 'Not Ready' : alone ? 'Start Solo' : 'Ready'}
             </button>
             <button type="button" className="cr-btn" onClick={onLeave}>Leave Game</button>
           </div>
           <p className="cr-label">
-            {starting ? 'Everyone is ready. Starting now.' : 'The game starts when every player is ready.'}
+            {starting
+              ? 'Everyone is ready. Starting now.'
+              : alone
+                ? 'You are the only player here. Start Solo begins the race right away, or wait for others to join.'
+                : 'The game starts when every player is ready.'}
           </p>
         </section>
 

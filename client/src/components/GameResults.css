@@ -39,3 +39,6 @@
   .results-race .cr-tr > :nth-child(3), .results-race .cr-tr > :nth-child(5) { display: none; }
   .results-daily .cr-tr { grid-template-columns: 36px minmax(0, 1fr) 96px; }
 }
+
+.results-summary-head { padding-bottom: 0; }
+.results-summary-stats { border: 0; box-shadow: none; background: none; }

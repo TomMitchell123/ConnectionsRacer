@@ -80,3 +80,6 @@
 @media (prefers-reduced-motion: reduce) {
   .cr-tile, .cr-tile.lift, .cr-tiles.shake, .cr-solved, .cr-toast, .cr-prog i { animation: none; transition: none; }
 }
+.cr-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: cr-spin .7s linear infinite; }
+@keyframes cr-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cr-spin { animation-duration: 2s; } }

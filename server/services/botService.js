@@ -29,11 +29,32 @@ const num = (name, def) => {
 
 // median: typical seconds to find a yellow group; spread: how much that varies from guess to guess.
 // mistake: chance a guess is wrong. order: how strongly the bot goes for easy (yellow) groups first.
+// blind: chance per race of a blind spot, one hard group the bot just does not see; guesses at it are wrong
+// most of the time (blindMistake), which is how people run out of lives. Rough out-of-lives rates this gives:
+// rookie ~39%, casual ~25%, sharp ~12%, expert ~3% (about 1 race in 5 overall).
 const SKILLS = {
-  rookie: { median: 42, spread: 0.45, mistake: 0.36, order: 2.2, weight: 2 },
-  casual: { median: 30, spread: 0.42, mistake: 0.25, order: 1.6, weight: 4 },
-  sharp: { median: 20, spread: 0.38, mistake: 0.15, order: 1.1, weight: 3 },
-  expert: { median: 13, spread: 0.32, mistake: 0.08, order: 0.6, weight: 1 },
+  rookie: { median: 42, spread: 0.45, mistake: 0.30, order: 2.2, blind: 0.7, blindMistake: 0.82, weight: 2 },
+  casual: { median: 30, spread: 0.42, mistake: 0.20, order: 1.6, blind: 0.5, blindMistake: 0.78, weight: 4 },
+  sharp: { median: 20, spread: 0.38, mistake: 0.12, order: 1.1, blind: 0.32, blindMistake: 0.7, weight: 3 },
+  expert: { median: 13, spread: 0.32, mistake: 0.06, order: 0.6, blind: 0.15, blindMistake: 0.6, weight: 1 },
+};
+
+// The group a bot is blind to: usually the hardest (purple), sometimes blue.
+const pickBlind = (groups) => {
+  const byLevel = [...groups].sort((a, b) => b.level - a.level);
+  return Math.random() < 0.7 ? byLevel[0].ci : byLevel[1].ci;
+};
+
+// Chance that one guess at `target` is wrong, given how the race is going.
+const mistakeChance = (sk, target, race) => {
+  let p = sk.mistake * (1 + 0.15 * target.level);
+  // While the blind group is still on the board its words get mixed into everything, worst on the group itself.
+  if (race.blind != null && !race.found.has(race.blind)) {
+    p = Math.max(p, race.blind === target.ci ? sk.blindMistake : sk.blindMistake * 0.55);
+  }
+  // Rattled after a couple of misses, people rush and miss more.
+  if (race.misses >= 2) p = Math.min(0.9, p * 1.25);
+  return p;
 };
 
 const pickSkill = () => {
@@ -194,7 +215,9 @@ class Bot {
     if (!game || !game.puzzle) return;
     const puzzle = game.puzzle;
     const groups = puzzle.categories.map((_, ci) => ({ ci, level: levelOf(puzzle, ci), words: groupWords(puzzle, ci) }));
-    this.race = { groups, found: new Set(), guesses: [], seq: 0, pending: null, timer: null, target: null };
+    const sk = SKILLS[this.skill];
+    const blind = Math.random() < sk.blind ? pickBlind(groups) : null;
+    this.race = { groups, found: new Set(), guesses: [], seq: 0, pending: null, timer: null, target: null, blind, misses: 0 };
     this.scheduleNext(rand(5, 12));   // reading the board
   }
 
@@ -220,6 +243,7 @@ class Bot {
       seconds = rand(2.5, 6);                         // the last four words: just click them
     } else {
       seconds = lognormal(sk.median, sk.spread) * (1 + 0.25 * r.target.level);
+      if (r.blind === r.target.ci) seconds *= rand(1.1, 1.6);   // staring at the group it cannot see
       if (Math.random() < 0.08) seconds *= rand(1.6, 2.4);   // now and then, stuck for a while
       seconds = Math.max(3, Math.min(seconds, 180));
     }
@@ -234,7 +258,7 @@ class Bot {
     const sk = SKILLS[this.skill];
     let words = [...target.words];
     const others = left.filter((g) => g.ci !== target.ci).flatMap((g) => g.words);
-    const wrong = others.length > 0 && Math.random() < sk.mistake * (1 + 0.15 * target.level);
+    const wrong = others.length > 0 && Math.random() < mistakeChance(sk, target, r);
     if (wrong) {
       for (let attempt = 0; attempt < 8; attempt++) {
         const swaps = Math.random() < 0.6 ? 1 : 2;   // mostly "one away"
@@ -253,6 +277,7 @@ class Bot {
     if (!r || !d || d.seq !== r.pending) return;
     r.pending = null;
     if (correct) r.found.add(d.categoryIndex);
+    else r.misses += 1;
     if (rejected && (d.reason === 'out' || d.reason === 'finished')) { this.stopRace(); return; }
     if (!correct && typeof d.lives === 'number' && d.lives <= 0) { this.stopRace(); return; }
     // After a miss, usually stick with the same group (and rethink it), sometimes look elsewhere.
@@ -425,4 +450,4 @@ const startBots = ({ port, socketApi }) => {
   return manager;
 };
 
-module.exports = { startBots, SKILLS };
+module.exports = { startBots, SKILLS, pickBlind, mistakeChance };

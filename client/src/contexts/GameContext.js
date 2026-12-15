@@ -164,9 +164,14 @@ export const GameProvider = ({ children }) => {
     socket.emit('play_again', { roomId });
   }, [ready, socket]);
 
-  const fetchPublicGames = useCallback(() => {
-    if (socket && connected) socket.emit('get_public_games');
-  }, [socket, connected]);
+  // Resolves when the fresh list arrives (or after 5 s), so the Refresh button can show progress.
+  const fetchPublicGames = useCallback(() => new Promise((resolve) => {
+    if (!socket || !connected) { resolve(false); return; }
+    const timer = setTimeout(() => { socket.off('public_games', done); resolve(false); }, 5000);
+    function done() { clearTimeout(timer); socket.off('public_games', done); resolve(true); }
+    socket.on('public_games', done);
+    socket.emit('get_public_games');
+  }), [socket, connected]);
 
   const value = {
     socket,

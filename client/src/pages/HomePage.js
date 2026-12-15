@@ -73,11 +73,32 @@ function HowToPlay() {
 }
 
 function PublicGames({ games, isGuest, onJoin, onRefresh, busy }) {
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    // Keep the state visible for a moment even when the answer is instant.
+    const [ok] = await Promise.all([onRefresh(), new Promise((r) => setTimeout(r, 600))]);
+    setRefreshing(false);
+    if (ok) setUpdatedAt(new Date());
+    else toast('Could not refresh. Check your connection.', { error: true });
+  };
   return (
     <section className="cr-card home-games">
       <div className="cr-row-head home-games-head">
         <h2 className="cr-section-title">Open Public Games</h2>
-        <button type="button" className="cr-btn sm" onClick={onRefresh}>Refresh</button>
+        <div className="home-refresh">
+          {updatedAt && !refreshing && (
+            <span className="cr-faint" aria-live="polite">
+              Updated {updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}
+            </span>
+          )}
+          <button type="button" className="cr-btn sm" onClick={refresh} disabled={refreshing} aria-busy={refreshing}>
+            {refreshing && <span className="cr-spin" aria-hidden="true" />}
+            {refreshing ? 'Refreshing' : 'Refresh'}
+          </button>
+        </div>
       </div>
       {games.length === 0 ? (
         <p className="home-empty">No public games right now. Create one to get started.</p>

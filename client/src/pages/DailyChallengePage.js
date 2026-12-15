@@ -254,6 +254,23 @@ const DailyChallengePage = () => {
             ? { label: `Better than ${better}% of players`, value: `${better}%` }
             : { label: 'Only player so far', value: '-' },
         ]}
+        summary={{
+          title: "Today's Puzzle",
+          stats: [
+            { label: stats.totalAttempts === 1 ? 'Time played' : 'Times played', value: stats.totalAttempts || 0 },
+            { label: 'Solved', value: stats.totalSolves || 0 },
+            { label: 'Solve rate', value: stats.totalAttempts ? `${stats.solveRate}%` : '-' },
+            final.solved && stats.averageTime && stats.totalSolves > 1
+              ? {
+                label: final.completionTime <= stats.averageTime
+                  ? `Average time, you were ${fmt(stats.averageTime - final.completionTime)} faster`
+                  : `Average time, you were ${fmt(final.completionTime - stats.averageTime)} slower`,
+                value: fmt(stats.averageTime),
+                tone: final.completionTime <= stats.averageTime ? 'up' : undefined,
+              }
+              : { label: 'Average time', value: stats.totalSolves ? fmt(stats.averageTime) : '-' },
+          ],
+        }}
         table={{ title: "Today's Leaderboard", kind: 'daily', rows }}
         history={history}
         missed={missed}

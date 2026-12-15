@@ -120,7 +120,8 @@ per-process secret (`server/utils/botKey.js`, sent in `authenticate` as `botKey`
   a few seconds;
 - race with a skill level (rookie, casual, sharp, expert): think time per group drawn from a lognormal (median 42, 30,
   20 or 13 s, more for harder groups, an occasional long stall), chance of a wrong guess (mostly one away, built by
-  swapping in words from another unfound group), a pause after a mistake, a quick last group, and a preference for easy
+  swapping in words from another unfound group), and now and then a blind spot on one hard group that makes them
+  run out of lives (about 1 race in 5), a pause after a mistake, a quick last group, and a preference for easy
   groups first. They keep that pace to the end: no speed-up once real players are done. They read the answers from
   MongoDB, like the server does; the skill model decides how fast and how accurately they find them;
 - after a race, sometimes start or follow a rematch (85% follow), otherwise leave at staggered times.

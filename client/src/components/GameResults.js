@@ -10,7 +10,8 @@ import './GameResults.css';
 //   history: [[level, level, level, level], ...]  one row per guess
 //   missed:  [{ level, name, words }]
 //   history: null hides the Submission History box (spectators); missedTitle renames the answers box
-const GameResults = ({ label, title, stats, table, history, missed, missedTitle = 'Missed Categories', onCopy, actions }) => (
+//   summary: optional { title, stats } second strip, e.g. how everyone did on today's daily
+const GameResults = ({ label, title, stats, table, history, missed, missedTitle = 'Missed Categories', summary, onCopy, actions }) => (
   <div className="cr-page">
     <div className="results-top">
       <div className="cr-label">{label}</div>
@@ -28,6 +29,23 @@ const GameResults = ({ label, title, stats, table, history, missed, missedTitle 
         </div>
       ))}
     </section>
+
+    {summary && (
+      <section className="cr-card results-summary" aria-label={summary.title}>
+        <h2 className="cr-section-title cr-card-pad results-summary-head">{summary.title}</h2>
+        <div className="results-stats results-summary-stats">
+          {summary.stats.map((s) => (
+            <div className="cr-stat results-stat" key={s.label}>
+              <b className={s.tone ? `results-${s.tone}` : undefined}>
+                {s.value}
+                {s.suffix && <span className="results-suffix">{s.suffix}</span>}
+              </b>
+              <span>{s.label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
 
     <section className={`cr-card results-table results-${table.kind}`}>
       <div className="cr-row-head cr-card-pad results-table-head">
