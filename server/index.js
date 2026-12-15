@@ -112,4 +112,20 @@ server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   // Pull newly published puzzles every few hours (see utils/puzzleBank.js).
   require('./utils/puzzleBank').startAutoRefresh();
-}); 
+  // Practice bots (see services/botService.js). BOTS=0 turns them off.
+  require('./services/botService').startBots({ port: PORT });
+  startKeepAlive();
+});
+
+// Render's free plan sleeps after 15 minutes without outside traffic. Calling our own public URL
+// goes through Render's proxy, so it counts. RENDER_EXTERNAL_URL is set by Render; KEEP_ALIVE=0 turns it off.
+function startKeepAlive() {
+  const base = process.env.KEEP_ALIVE_URL || process.env.RENDER_EXTERNAL_URL;
+  if (!base || process.env.KEEP_ALIVE === '0') return;
+  const url = `${base.replace(/\/+$/, '')}/api/ping`;
+  const every = 10 * 60 * 1000;
+  setInterval(() => {
+    fetch(url, { signal: AbortSignal.timeout(30000) }).catch((e) => console.error('Keep-alive ping failed:', e.message));
+  }, every);
+  console.log(`Keep-alive: pinging ${url} every 10 minutes`);
+} 

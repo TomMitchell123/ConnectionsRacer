@@ -23,12 +23,16 @@
     "nodemailer": "^10.6.1",
     "passport": "^0.6.0",
     "passport-google-oauth20": "^2.0.0",
-    "socket.io": "^4.6.1"
+    "socket.io": "^4.6.1",
+    "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
     "nodemon": "^2.0.22"
   },
   "engines": {
     "node": ">=20.19"
+  },
+  "overrides": {
+    "ws": "8.23.0"
   }
 }

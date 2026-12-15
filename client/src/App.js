@@ -6,6 +6,7 @@ import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import GameRoomPage from './pages/GameRoomPage';
+import WatchPage from './pages/WatchPage';
 import ProfilePage from './pages/ProfilePage';
 import LeaderboardPage from './pages/LeaderboardPage';
 import DailyChallengePage from './pages/DailyChallengePage';
@@ -57,6 +58,7 @@ function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/game/:roomId" element={<GameRoomPage />} />
+                <Route path="/watch/:roomId" element={<WatchPage />} />
                 <Route path="/profile/:username" element={<ProfilePage />} />
                 <Route path="/leaderboard" element={<LeaderboardPage />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />

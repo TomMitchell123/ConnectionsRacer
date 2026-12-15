@@ -104,6 +104,28 @@ solution leaks (any `connections`/`categories`/`solution` field, or a category n
 (found, lives, submissions, game_start and countdown counts, game_errors, rejections, leaks, final standings).
 Exit code 0 means every bot saw the game complete.
 
+### Practice bots in production (`server/services/botService.js`)
+
+Separate from `scripts/bot.js`: the server itself runs practice bots so a visitor always has someone to race. They
+connect to the server over localhost as guests (`Guest_xxxxxx` names) and use the normal socket protocol; a
+per-process secret (`server/utils/botKey.js`, sent in `authenticate` as `botKey`) marks them as bots. What they do:
+
+- keep `BOT_LOBBY_ROOMS` (default 1) open public lobby on the board, hosted by a bot;
+- join a public, unrated waiting room after a player has waited `BOT_JOIN_DELAY_MS` (default 12000) alone; a second bot
+  may join later (up to `BOT_PER_ROOM`, default 2). Never private or rated rooms. Bots may join unrated rooms of
+  registered players (the only exception to "guests only join guest rooms"), and a guest in a room keeps it unrated;
+- ready only while a real player is in the room, so a room of bots never starts;
+- race with a skill level (rookie, casual, sharp, expert): think time per guess, chance of a wrong guess (mostly one
+  away, built by swapping in words from another unfound group), and a preference for easy groups first. They read the
+  answers from MongoDB, like the server does; the skill model decides how fast and how accurately they find them;
+- speed up once every real player is finished or out; follow rematches 85% of the time; leave when the real players do.
+
+`BOTS=0` turns them off (`scripts/server-local.js` defaults to off; `BOTS=1` turns them on locally). `BOT_MAX` (6) caps
+concurrent bots, `BOT_SPEED` (1) scales all their timings, `BOT_TICK_MS` (4000) is how often the manager looks at rooms.
+
+The server also pings its own public URL (`RENDER_EXTERNAL_URL`, set by Render, or `KEEP_ALIVE_URL`) every 10 minutes so
+Render's free plan does not sleep; `KEEP_ALIVE=0` turns that off.
+
 To play against bots in the browser: open `http://localhost:3000`, click **Play as Guest**, then
 **Create Game**, copy the code, run `node scripts/bot.js --room <CODE> --count 3 --delay 5000`, and click **Ready** last.
 Use a private window per human player, because the guest id lives in `localStorage`.
@@ -319,6 +341,8 @@ Place: players who solved, by time; then by groups found (desc), forfeits after 
 | `submit_connection` | `{ roomId, words: string[4], seq?: int }` | See 5.4. `seq` is echoed in the reply. |
 | `play_again` | `{ roomId }` | Completed rooms only (`NOT_COMPLETED`). First caller creates a rematch room with the same settings (`room_created State`, and the old room gets `rematch_created { roomId, nextRoomId }`); later callers join it (`room_joined State`) while it is waiting and has space. |
 | `get_public_games` | none | Replies `public_games` (5.5). No auth needed. |
+| `watch_room` | `{ roomId }` | No auth needed. Spectate a room (the `/watch/ROOM` page): the socket joins the room, so it gets every room broadcast an opponent gets (progress, lives, levels, never a group's words before `game_completed`). Replies `watch_state { roomId, serverNow, game: GameView, puzzle: { words } \| null, results \| null, nextRoomId }`, or `{ roomId, error: 'NOT_FOUND' }`. A socket watches one room at a time. |
+| `unwatch_room` | `{ roomId }` | Stop spectating (also happens on disconnect). |
 | `client_ping` | `{ timestamp }` | Replies `server_pong { timestamp, received }`. |
 | `game_completed` | any | Ignored. Clients cannot end games or touch stats. |
 
@@ -354,7 +378,8 @@ Only the solver learns a category's name and words. Opponents learn its level. E
 | `game_start` | `{ roomId, startedAt, serverNow, puzzle: { words }, game: GameView }` | room |
 | `game_completed` | `Results` (once per game) | room |
 | `reconnected_to_game` | `{ roomId, game: GameView }` | you, after `authenticate` |
-| `rematch_created` | `{ roomId, nextRoomId }` | old room |
+| `rematch_created` | `{ roomId, nextRoomId }` | old room (players and spectators; the watch page follows it) |
+| `spectators` | `{ roomId, count }` | room, whenever someone starts or stops watching. `GameView.watchers` carries the same count. |
 | `public_games` | `[{ roomId, hostName, players: [{ username, rating, status, isHost }], playerCount, maxPlayers, isRated, guestOnly, status: 'waiting' }]` (20 newest public waiting rooms) | you (reply), or everyone (debounced 300 ms after a public room is created, joined, left, starts or is deleted; never on guesses) |
 
 ### 5.6 Client storage

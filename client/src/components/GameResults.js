@@ -9,7 +9,8 @@ import './GameResults.css';
 //            daily rows: { key, rank, name, color, isYou, time, solved, found }
 //   history: [[level, level, level, level], ...]  one row per guess
 //   missed:  [{ level, name, words }]
-const GameResults = ({ label, title, stats, table, history, missed, onCopy, actions }) => (
+//   history: null hides the Submission History box (spectators); missedTitle renames the answers box
+const GameResults = ({ label, title, stats, table, history, missed, missedTitle = 'Missed Categories', onCopy, actions }) => (
   <div className="cr-page">
     <div className="results-top">
       <div className="cr-label">{label}</div>
@@ -75,6 +76,7 @@ const GameResults = ({ label, title, stats, table, history, missed, onCopy, acti
     </section>
 
     <div className="results-grid">
+      {history && (
       <section className="cr-card cr-card-pad results-box">
         <div className="cr-row-head">
           <h2 className="cr-section-title">Submission History</h2>
@@ -92,9 +94,10 @@ const GameResults = ({ label, title, stats, table, history, missed, onCopy, acti
           <p className="cr-faint">No guesses</p>
         )}
       </section>
+      )}
       {missed.length > 0 && (
         <section className="cr-card cr-card-pad results-box">
-          <h2 className="cr-section-title">Missed Categories</h2>
+          <h2 className="cr-section-title">{missedTitle}</h2>
           <div className="results-missed">
             {missed.map((g) => (
               <div key={g.level} style={{ background: CAT[g.level] }}>

@@ -44,6 +44,8 @@ async function main() {
   process.env.NODE_ENV = process.env.NODE_ENV || 'development';
   process.env.PORT = process.env.PORT || '5001';
   process.env.CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
+  // Practice bots (server/services/botService.js) would join scripts/bot.js test rooms; BOTS=1 turns them on.
+  process.env.BOTS = process.env.BOTS || '0';
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'local-dev-only-jwt-secret';
   // passport-google-oauth20 throws at require time without a clientID; Google login will not work locally.
   process.env.GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || 'local-dev-google-client-id';

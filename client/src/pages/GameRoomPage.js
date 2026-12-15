@@ -4,6 +4,7 @@ import { useGame } from '../contexts/GameContext';
 import GamePlayUI from '../components/GamePlayUI';
 import GameResults from '../components/GameResults';
 import { CAT, Avatar, buildShareText, copyText, fmtTime } from '../components/ShareResults';
+import { watchLink } from './WatchPage';
 import './GameRoomPage.css';
 
 // Errors that mean this page cannot show the room at all.
@@ -17,7 +18,7 @@ function Countdown({ count }) {
   );
 }
 
-function Lobby({ roomId, game, you, onReady, onLeave, colorOf }) {
+function Lobby({ roomId, game, you, onReady, onLeave, colorOf, watchers }) {
   const me = game.players.find((p) => p.playerId === you);
   const isReady = me && me.status === 'ready';
   const starting = game.status === 'starting';
@@ -28,10 +29,12 @@ function Lobby({ roomId, game, you, onReady, onLeave, colorOf }) {
         <section className="cr-card cr-card-pad room-code-card">
           <div className="cr-label">Room code</div>
           <div className="room-code">{roomId}</div>
-          <p className="cr-muted">Share this code with friends.</p>
+          <p className="cr-muted">Share this code with friends, or a watch link with anyone who wants to follow along.</p>
           <div className="room-row">
             <button type="button" className="cr-btn sm" onClick={copy}>Copy Code</button>
+            <button type="button" className="cr-btn sm" onClick={() => copyText(watchLink(roomId), 'Watch link copied')}>Copy Watch Link</button>
             <span className={`cr-pill${game.isRated ? ' rated' : ''}`}>{game.isRated ? 'Rated' : 'Standard'}</span>
+            {watchers > 0 && <span className="cr-pill">{watchers} watching</span>}
           </div>
           <div className="room-row room-actions">
             <button type="button" className={`cr-btn${isReady ? '' : ' solid'}`} onClick={() => onReady(!isReady)} disabled={!me}>
@@ -99,6 +102,7 @@ const GameRoom = ({ roomId }) => {
   const [results, setResults] = useState(null);
   const [showResults, setShowResults] = useState(false);
   const [outAt, setOutAt] = useState(null);           // local ms when I ran out of lives
+  const [watchers, setWatchers] = useState(0);
   const pending = useRef(new Map());
   const seqRef = useRef(0);
   const offsetRef = useRef(0); // server clock minus local clock
@@ -108,6 +112,7 @@ const GameRoom = ({ roomId }) => {
     if (!data || data.roomId !== roomId) return;
     if (typeof data.serverNow === 'number') offsetRef.current = data.serverNow - Date.now();
     setGame(data.game);
+    setWatchers(data.game.watchers || 0);
     setYou(data.you);
     setWords(data.puzzle ? data.puzzle.words : []);
     setStartedAt(data.game.startedAt ? new Date(data.game.startedAt).getTime() - offsetRef.current : null);
@@ -139,6 +144,7 @@ const GameRoom = ({ roomId }) => {
       player_joined: onGame,
       player_left: onGame,
       player_rejoined: onGame,
+      spectators: (d) => { if (mine(d)) setWatchers(d.count); },
       game_countdown: (d) => setCountdown(d.count),
       countdown_cancelled: (d) => { if (mine(d)) setCountdown(null); },
       game_start: (d) => {
@@ -254,7 +260,7 @@ const GameRoom = ({ roomId }) => {
   if (game.status === 'waiting' || game.status === 'starting') {
     return (
       <>
-        <Lobby roomId={roomId} game={game} you={you} onReady={onReady} onLeave={onLeave} colorOf={colorOf} />
+        <Lobby roomId={roomId} game={game} you={you} onReady={onReady} onLeave={onLeave} colorOf={colorOf} watchers={watchers} />
         {overlay}
       </>
     );
@@ -332,7 +338,7 @@ const GameRoom = ({ roomId }) => {
   return (
     <>
       <GamePlayUI
-        label={`Room ${roomId}`}
+        label={watchers > 0 ? `Room ${roomId}, ${watchers} watching` : `Room ${roomId}`}
         words={words}
         foundGroups={myGroups}
         guesses={guesses}

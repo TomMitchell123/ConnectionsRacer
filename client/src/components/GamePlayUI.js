@@ -85,6 +85,7 @@ const GamePlayUI = ({
   onSubmit,
   players = null,
   footer = null,
+  spectating = false,   // read-only board for watchers: no hint, no mistakes row
 }) => {
   const [order, setOrder] = useState(words);
   const [selected, setSelected] = useState([]);
@@ -162,7 +163,7 @@ const GamePlayUI = ({
             <div className="cr-label">{label}</div>
             <Clock startedAt={startedAt} endedAt={endedAt} />
           </div>
-          <p className="race-hint">Select 4 words that you think belong together</p>
+          <p className="race-hint">{spectating ? 'Watching. Groups are revealed when the race ends.' : 'Select 4 words that you think belong together'}</p>
           <div className="race-grid">
             {foundGroups.map((g) => (
               <div key={g.level} className="cr-solved" style={{ background: CAT[g.level] }}>
@@ -194,10 +195,12 @@ const GamePlayUI = ({
               </div>
             )}
           </div>
-          <div className="race-mistakes">
-            <span>Mistakes remaining:</span>
-            <Dots left={lives} />
-          </div>
+          {!spectating && (
+            <div className="race-mistakes">
+              <span>Mistakes remaining:</span>
+              <Dots left={lives} />
+            </div>
+          )}
           {footer || (
             <div className="race-controls">
               <button type="button" className="cr-btn" onClick={shuffleBoard} disabled={!canPlay}>Shuffle</button>

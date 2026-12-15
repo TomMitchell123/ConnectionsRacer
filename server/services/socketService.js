@@ -18,6 +18,7 @@ const ratingService = require('./ratingService');
 const { runExclusive } = require('../utils/serialQueue');
 const { generateConnectionsGame, validateConnection, groupWords, categoryOfWord, levelOf } = require('../utils/gameGenerator');
 const { guestName, validGuestId, cleanRoomId, cleanWords, sameSet } = require('../utils/identity');
+const { isBotKey } = require('../utils/botKey');
 
 // Four letters (no I or O), matching the Home page copy. 331,776 codes; every code is checked
 // against existing rooms before use, and finished rooms are deleted after two hours.
@@ -55,6 +56,7 @@ module.exports = (io) => {
   const countdowns = new Map();   // roomId -> { token, timers }
   const presence = new Map();     // `${roomId}|${playerKey}` -> Set<socketId>
   const graceTimers = new Map();  // `${roomId}|${playerKey}` -> Timeout
+  const spectators = new Map();   // roomId -> Set<socketId> of people watching (not playing)
 
   // ---------- identity ----------
   const socketKey = (socket) => (socket.data.isGuest ? `g:${socket.data.userId}` : `u:${socket.data.userId}`);
@@ -95,6 +97,7 @@ module.exports = (io) => {
     isRated: !!game.isRated,
     guestOnly: !!game.guestOnly,
     maxPlayers: game.maxPlayers || 4,
+    watchers: spectators.has(game.roomId) ? spectators.get(game.roomId).size : 0,
     startedAt: game.startedAt || null,
     completedAt: game.completedAt || null,
     players: game.players.map((p) => playerView(game, p)),
@@ -500,9 +503,27 @@ module.exports = (io) => {
     throw new Error('Could not allocate a room code');
   };
 
+  // ---------- spectators ----------
+  // A spectator's socket joins the game's room, so it receives exactly what an opponent sees:
+  // progress, lives and difficulty levels, never words of a group, until game_completed.
+  const announceWatchers = (roomId) => {
+    const set = spectators.get(roomId);
+    io.to(roomId).emit('spectators', { roomId, count: set ? set.size : 0 });
+  };
+
+  const stopWatching = (socket, roomId) => {
+    const set = spectators.get(roomId);
+    if (!set || !set.delete(socket.id)) return;
+    if (set.size === 0) spectators.delete(roomId);
+    socket.data.watching.delete(roomId);
+    if (!socket.data.rooms.has(roomId)) socket.leave(roomId);
+    announceWatchers(roomId);
+  };
+
   // ---------- connection ----------
   io.on('connection', (socket) => {
     socket.data.rooms = new Set();
+    socket.data.watching = new Set();
     socket.data.authReady = Promise.resolve();
     socket.data.rate = { start: Date.now(), count: 0 };
 
@@ -561,9 +582,9 @@ module.exports = (io) => {
           if (typeof data.token === 'string' && data.token) {
             const user = await verifyUserToken(data.token, 'username rating');
             const id = String(user._id);
-            identity = { userId: id, isGuest: false, username: user.username, rating: user.rating };
+            identity = { userId: id, isGuest: false, username: user.username, rating: user.rating, isBot: false };
           } else if (data.isGuest && validGuestId(data.guestId)) {
-            identity = { userId: data.guestId, isGuest: true, username: guestName(data.guestId), rating: null };
+            identity = { userId: data.guestId, isGuest: true, username: guestName(data.guestId), rating: null, isBot: isBotKey(data.botKey) };
           }
           if (!identity) {
             socket.emit('auth_error', { message: 'Authentication failed' });
@@ -620,7 +641,8 @@ module.exports = (io) => {
         }
         if (game.status !== 'waiting') return emitError('Game has already started', 'STARTED', { roomId });
         if (game.players.length >= (game.maxPlayers || 4)) return emitError('Game is full', 'FULL', { roomId });
-        if (socket.data.isGuest && !game.guestOnly) {
+        // Practice bots may also join unrated rooms of registered players; a guest in a room keeps it unrated.
+        if (socket.data.isGuest && !game.guestOnly && !(socket.data.isBot && !game.isRated)) {
           return emitError('Only registered players can join this game', 'REGISTERED_ONLY', { roomId });
         }
         game.players.push(newPlayer(socket, false));
@@ -819,10 +841,41 @@ module.exports = (io) => {
       });
     }, { auth: false });
 
+    // Watch a race by its link (/watch/ROOM). No sign-in needed; a socket watches at most a few rooms.
+    handle('watch_room', async (data) => {
+      const roomId = cleanRoomId(data.roomId);
+      const game = roomId && await Game.findOne({ roomId });
+      if (!game) return socket.emit('watch_state', { roomId: roomId || null, error: 'NOT_FOUND' });
+      if (!socket.data.watching.has(roomId)) {
+        for (const other of [...socket.data.watching]) stopWatching(socket, other);
+        socket.join(roomId);
+        socket.data.watching.add(roomId);
+        if (!spectators.has(roomId)) spectators.set(roomId, new Set());
+        spectators.get(roomId).add(socket.id);
+        announceWatchers(roomId);
+      }
+      socket.emit('watch_state', {
+        roomId,
+        serverNow: Date.now(),
+        game: gameView(game),
+        puzzle: hasPuzzle(game) ? { words: game.puzzle.words } : null,
+        results: game.status === 'completed' && hasPuzzle(game) ? buildResults(game) : null,
+        nextRoomId: game.nextRoomId || null,
+      });
+    }, { auth: false });
+
+    handle('unwatch_room', async (data) => {
+      const roomId = cleanRoomId(data.roomId);
+      if (roomId) stopWatching(socket, roomId);
+    }, { auth: false });
+
     // Clients cannot end games or touch stats. Ignored on purpose.
     socket.on('game_completed', () => {});
 
-    socket.on('disconnect', () => dropPresence());
+    socket.on('disconnect', () => {
+      for (const roomId of [...socket.data.watching]) stopWatching(socket, roomId);
+      dropPresence();
+    });
   });
 
   // ---------- housekeeping ----------
