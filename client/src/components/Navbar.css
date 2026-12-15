@@ -32,12 +32,11 @@
   letter-spacing: -.01em;
   white-space: nowrap;
 }
-.nav-glyph { display: grid; grid-template-columns: 9px 9px; gap: 2px; flex: none; }
-.nav-glyph i { width: 9px; height: 9px; border-radius: 2px; }
-.nav-glyph i:nth-child(1) { background: var(--c1); }
-.nav-glyph i:nth-child(2) { background: var(--c2); }
-.nav-glyph i:nth-child(3) { background: var(--c3); }
-.nav-glyph i:nth-child(4) { background: var(--c4); }
+.nav-glyph { width: 22px; height: 22px; flex: none; stroke-width: 1.8; stroke-linejoin: round; }
+.nav-glyph path:nth-child(1) { fill: var(--c1); stroke: var(--c1); }
+.nav-glyph path:nth-child(2) { fill: var(--c2); stroke: var(--c2); }
+.nav-glyph path:nth-child(3) { fill: var(--c3); stroke: var(--c3); }
+.nav-glyph path:nth-child(4) { fill: var(--c4); stroke: var(--c4); }
 
 .nav-links { display: flex; gap: 4px; margin-right: auto; }
 .nav-link {

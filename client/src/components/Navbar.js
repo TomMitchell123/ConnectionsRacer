@@ -56,7 +56,13 @@ const Navbar = () => {
     <header className="nav">
       <div className={`nav-in${hasChip ? ' has-chip' : ''}`}>
         <Link to="/" className="nav-brand">
-          <span className="nav-glyph" aria-hidden="true"><i /><i /><i /><i /></span>
+          {/* Same artwork as public/favicon.svg. */}
+          <svg className="nav-glyph" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M1.4 0.9H11.6L16.1 7.5L11.6 14.1H1.4L5.6 7.5Z" />
+            <path d="M16.2 0.9H26.4L30.9 7.5L26.4 14.1H16.2L20.4 7.5Z" />
+            <path d="M1.4 17.9H11.6L16.1 24.5L11.6 31.1H1.4L5.6 24.5Z" />
+            <path d="M16.2 17.9H26.4L30.9 24.5L26.4 31.1H16.2L20.4 24.5Z" />
+          </svg>
           <span>Connections Racer</span>
         </Link>
 
