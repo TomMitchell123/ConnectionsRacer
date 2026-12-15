@@ -1,23 +1,19 @@
-const jwt = require('jsonwebtoken');
+const { verifyUserToken } = require('../utils/authToken');
 
-module.exports = function(req, res, next) {
-  // Get token from header
-  const token = req.header('Authorization')?.split(' ')[1] || req.header('x-auth-token');
+// Requires a valid, unrevoked session token. Sets req.user = { id }.
+module.exports = async function auth(req, res, next) {
+  const header = req.header('Authorization') || '';
+  const token = (header.startsWith('Bearer ') ? header.slice(7) : '') || req.header('x-auth-token');
 
-  // Check if no token
   if (!token) {
     return res.status(401).json({ message: 'No token, authorization denied' });
   }
 
   try {
-    // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
-    // Add user from payload
-    req.user = decoded.user;
+    const user = await verifyUserToken(token);
+    req.user = { id: String(user._id) };
     next();
   } catch (err) {
-    console.error('Token verification error:', err);
     res.status(401).json({ message: 'Token is not valid' });
   }
-}; 
+};

@@ -1,11 +1,10 @@
 // Puzzle generation and guess validation.
 //
 // A puzzle is stored server side as
-//   { words: string[16], categories: string[4], connections: number[4][4], levels: number[4] }
+//   { words: string[16], categories: string[4], connections: number[4][4], levels: number[4], sourceId }
 // connections[i] holds indices into words[] for categories[i]; levels[i] is the NYT difficulty
 // (0 yellow, 1 green, 2 blue, 3 purple). Only `words` is ever sent to clients before a group is solved.
-const fs = require('fs');
-const path = require('path');
+const puzzleBank = require('./puzzleBank');
 
 const sampleGroups = [
   { category: 'Animals', words: ['LION', 'TIGER', 'BEAR', 'WOLF'] },
@@ -18,50 +17,6 @@ const sampleGroups = [
   { category: 'Instruments', words: ['PIANO', 'GUITAR', 'VIOLIN', 'DRUMS'] },
 ];
 
-const RECENTLY_USED_SIZE = 20;
-const recentlyUsedPath = path.join(__dirname, 'recentlyUsed.json');
-let recentlyUsedPuzzles = [];
-try {
-  if (fs.existsSync(recentlyUsedPath)) {
-    const raw = fs.readFileSync(recentlyUsedPath, 'utf8').trim();
-    if (raw) recentlyUsedPuzzles = JSON.parse(raw);
-  }
-} catch (error) {
-  console.error('Error loading recently used puzzles:', error.message);
-}
-
-const saveRecentlyUsed = () => {
-  try {
-    fs.writeFileSync(recentlyUsedPath, JSON.stringify(recentlyUsedPuzzles), 'utf8');
-  } catch (error) {
-    console.error('Error saving recently used puzzles:', error.message);
-  }
-};
-
-let connectionsCache = null;
-const loadConnectionsData = () => {
-  if (connectionsCache) return connectionsCache;
-  const candidates = [
-    path.join(__dirname, '../../client/connections.json'),
-    path.join(__dirname, '../connections.json'),
-  ];
-  for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) {
-        const data = JSON.parse(fs.readFileSync(p, 'utf8'));
-        if (Array.isArray(data) && data.length) {
-          connectionsCache = data;
-          return data;
-        }
-      }
-    } catch (error) {
-      console.error('Error loading connections data from', p, error.message);
-    }
-  }
-  console.error('Could not find connections.json');
-  return [];
-};
-
 function fisherYatesShuffle(array) {
   const shuffled = [...array];
   for (let i = shuffled.length - 1; i > 0; i--) {
@@ -71,8 +26,8 @@ function fisherYatesShuffle(array) {
   return shuffled;
 }
 
-const buildPuzzle = (groups) => {
-  // groups: [{ name, words, level }]
+const buildPuzzle = (groups, sourceId = null) => {
+  // groups: [{ name, words, level }]; sourceId is the NYT puzzle number, null for the fallback
   const sorted = [...groups].sort((a, b) => a.level - b.level);
   const words = fisherYatesShuffle(sorted.flatMap((g) => g.words.map((w) => String(w).toUpperCase())));
   return {
@@ -80,6 +35,7 @@ const buildPuzzle = (groups) => {
     categories: sorted.map((g) => g.name),
     connections: sorted.map((g) => g.words.map((w) => words.indexOf(String(w).toUpperCase()))),
     levels: sorted.map((g) => g.level),
+    sourceId,
   };
 };
 
@@ -88,25 +44,15 @@ const generateFallbackGame = () => {
   return buildPuzzle(selected.map((g, i) => ({ name: g.category, words: g.words, level: i })));
 };
 
-const generateConnectionsGame = () => {
-  const data = loadConnectionsData();
-  if (!data.length) return generateFallbackGame();
-
-  let available = data;
-  if (recentlyUsedPuzzles.length && data.length > RECENTLY_USED_SIZE * 1.5) {
-    available = data.filter((p) => !recentlyUsedPuzzles.includes(p.id));
-    if (available.length < 5) available = data;
-  }
-  const selected = available[Math.floor(Math.random() * available.length)];
-  if (!recentlyUsedPuzzles.includes(selected.id)) {
-    recentlyUsedPuzzles = [selected.id, ...recentlyUsedPuzzles].slice(0, RECENTLY_USED_SIZE);
-    saveRecentlyUsed();
-  }
-  return buildPuzzle(selected.answers.map((a, i) => ({
+// Next puzzle from the shuffled deck (see puzzleBank.js). Async because the deck lives in MongoDB.
+const generateConnectionsGame = async () => {
+  const selected = await puzzleBank.nextPuzzle();
+  if (!selected) return generateFallbackGame();
+  return buildPuzzle(selected.answers.map((a) => ({
     name: a.group,
     words: a.members,
-    level: typeof a.level === 'number' ? a.level : i,
-  })));
+    level: a.level,
+  })), selected.id);
 };
 
 const levelOf = (puzzle, categoryIndex) => {

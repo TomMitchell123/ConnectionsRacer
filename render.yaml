@@ -3,15 +3,17 @@ services:
     name: connectionsracer-server
     env: node
     rootDir: server
-    buildCommand: npm install -g pnpm && pnpm install
-    startCommand: pnpm start
+    # npm ci installs exactly what package-lock.json pins and skips install scripts,
+    # so a deploy never pulls a newer (possibly hijacked) package version.
+    buildCommand: npm ci --omit=dev --ignore-scripts
+    startCommand: npm start
     envVars:
       - key: MONGO_URI
-        value: mongodb+srv://tommit2265:zKX9wkSEd5Kzmcsd@usercluster.xquhd.mongodb.net/?retryWrites=true&w=majority&appName=UserCluster
+        sync: false   # set in the Render dashboard, never in git
       - key: PORT
         value: 5001
       - key: JWT_SECRET
-        value: FH3Bt2ac97qXJzNHKy6i222kG8JIiTSOtZ2kHo9EYM
+        sync: false   # set in the Render dashboard, never in git
       - key: CLIENT_URL
         value: https://www.connectionracer.com
   - type: web
