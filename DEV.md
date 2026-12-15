@@ -114,13 +114,18 @@ per-process secret (`server/utils/botKey.js`, sent in `authenticate` as `botKey`
 - join a public, unrated waiting room after a player has waited `BOT_JOIN_DELAY_MS` (default 12000) alone; a second bot
   may join later (up to `BOT_PER_ROOM`, default 2). Never private or rated rooms. Bots may join unrated rooms of
   registered players (the only exception to "guests only join guest rooms"), and a guest in a room keeps it unrated;
-- ready only while a real player is in the room, so a room of bots never starts;
-- race with a skill level (rookie, casual, sharp, expert): think time per guess, chance of a wrong guess (mostly one
-  away, built by swapping in words from another unfound group), and a preference for easy groups first. They read the
-  answers from MongoDB, like the server does; the skill model decides how fast and how accurately they find them;
-- speed up once every real player is finished or out; follow rematches 85% of the time; leave when the real players do.
+- fill each other's lobbies (a bot drifts in about every `BOT_FILL_DELAY_MS`, default 45000, toward 2 to 4 players) and
+  race each other, at most `BOT_MATCHES` (default 1) bots-only races at once. A real player can join such a lobby
+  until it starts. A bots-only room waits 15 to 60 s before readying; with a real player in the room, bots ready after
+  a few seconds;
+- race with a skill level (rookie, casual, sharp, expert): think time per group drawn from a lognormal (median 42, 30,
+  20 or 13 s, more for harder groups, an occasional long stall), chance of a wrong guess (mostly one away, built by
+  swapping in words from another unfound group), a pause after a mistake, a quick last group, and a preference for easy
+  groups first. They keep that pace to the end: no speed-up once real players are done. They read the answers from
+  MongoDB, like the server does; the skill model decides how fast and how accurately they find them;
+- after a race, sometimes start or follow a rematch (85% follow), otherwise leave at staggered times.
 
-`BOTS=0` turns them off (`scripts/server-local.js` defaults to off; `BOTS=1` turns them on locally). `BOT_MAX` (6) caps
+`BOTS=0` turns them off (`scripts/server-local.js` defaults to off; `BOTS=1` turns them on locally). `BOT_MAX` (8) caps
 concurrent bots, `BOT_SPEED` (1) scales all their timings, `BOT_TICK_MS` (4000) is how often the manager looks at rooms.
 
 The server also pings its own public URL (`RENDER_EXTERNAL_URL`, set by Render, or `KEEP_ALIVE_URL`) every 10 minutes so
