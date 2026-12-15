@@ -95,7 +95,7 @@ app.use('/api/ping', pingRoutes);
 app.use('/api/daily', dailyChallengeRoutes);
 
 // Initialize socket service
-socketService(io);
+const socketApi = socketService(io);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -113,7 +113,7 @@ server.listen(PORT, () => {
   // Pull newly published puzzles every few hours (see utils/puzzleBank.js).
   require('./utils/puzzleBank').startAutoRefresh();
   // Practice bots (see services/botService.js). BOTS=0 turns them off.
-  require('./services/botService').startBots({ port: PORT });
+  require('./services/botService').startBots({ port: PORT, socketApi });
   startKeepAlive();
 });
 

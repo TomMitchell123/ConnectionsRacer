@@ -912,8 +912,46 @@ module.exports = (io) => {
     }
   };
 
+  // Practice bots (botService.js) do not survive a restart, but their seats do. Remove them from lobbies and
+  // forfeit them in races, so nobody waits on a bot that is gone and no lobby shows a ghost player.
+  const BOT_GUEST_RE = /^bot_[0-9a-f]{24}$/;
+  const sweepOrphanBots = async () => {
+    try {
+      const games = await Game.find({ status: { $in: ACTIVE_STATUSES }, 'players.guestId': { $regex: '^bot_' } });
+      for (const g of games) {
+        await runExclusive(g.roomId, async () => {
+          const game = await Game.findOne({ roomId: g.roomId });
+          if (!game) return;
+          const orphans = game.players.filter((p) => p.guestId && BOT_GUEST_RE.test(p.guestId));
+          if (!orphans.length) return;
+          if (game.status === 'playing') {
+            orphans.forEach((p) => { if (p.status === 'playing') { p.status = 'out'; p.forfeited = true; p.outAt = new Date(); } });
+            await game.save();
+            await checkCompletion(game);
+            return;
+          }
+          orphans.forEach((p) => game.players.pull(p._id));
+          if (game.players.length === 0) { await Game.deleteOne({ _id: game._id }); return; }
+          if (!game.players.some((x) => x.isHost)) game.players[0].isHost = true;
+          game.status = 'waiting';
+          await game.save();
+        });
+      }
+      if (games.length) schedulePublicBroadcast();
+    } catch (error) {
+      console.error('Error removing orphaned bots:', error.message);
+    }
+  };
+
   resetInterruptedCountdowns();
+  const orphanSweep = sweepOrphanBots();
   const cleanupInterval = setInterval(cleanupInactiveGames, 10 * 60 * 1000);
   cleanupInterval.unref();
   process.on('SIGTERM', () => clearInterval(cleanupInterval));
+
+  // For the practice bots: whether a player currently has a live connection, and when the startup sweep is done.
+  return {
+    orphanSweep,
+    isPlayerConnected: (roomId, player) => isConnected(roomId, playerKey(player)),
+  };
 };

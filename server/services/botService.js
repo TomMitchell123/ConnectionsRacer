@@ -302,8 +302,9 @@ class Bot {
 }
 
 class BotManager {
-  constructor({ port }) {
+  constructor({ port, socketApi }) {
     this.url = `http://127.0.0.1:${port}`;
+    this.socketApi = socketApi || null;
     this.bots = new Set();
     this.botPlayerIds = new Set();
     this.speed = num('BOT_SPEED', 1);                 // 1 = real time; tests use a small value
@@ -339,7 +340,7 @@ class BotManager {
 
   async tick() {
     const games = await Game.find({ isPrivate: false, status: 'waiting' })
-      .select('roomId isRated maxPlayers players._id createdAt').lean();
+      .select('roomId isRated maxPlayers players._id players.userId players.guestId createdAt').lean();
     const now = Date.now();
     const seen = new Set();
     let openLobbies = 0;   // bots-only lobbies with nobody ready yet: what a visitor sees as "someone waiting"
@@ -347,7 +348,10 @@ class BotManager {
     for (const g of games) {
       seen.add(g.roomId);
       const bots = g.players.filter((p) => this.botPlayerIds.has(String(p._id))).length;
-      const humans = g.players.length - bots;
+      // Only people who are actually connected count; a seat left by a closed tab is not someone waiting.
+      const connected = (p) => !this.socketApi || this.socketApi.isPlayerConnected(g.roomId, p);
+      const humans = g.players.filter((p) => !this.botPlayerIds.has(String(p._id)) && connected(p)).length;
+      if (bots === 0 && humans === 0) continue;
       const full = g.players.length >= (g.maxPlayers || 4);
       let plan = this.plans.get(g.roomId);
       if (plan && plan.players !== g.players.length) plan = null;   // someone came or went: replan
@@ -397,7 +401,8 @@ class BotManager {
     if (openLobbies + connecting < this.lobbies) this.spawn({ create: true });
   }
 
-  start() {
+  async start() {
+    if (this.socketApi && this.socketApi.orphanSweep) await this.socketApi.orphanSweep;
     const loop = async () => {
       try { await this.tick(); } catch (e) { console.error('Bot tick failed:', e.message); }
       this.timer = setTimeout(loop, this.tickMs);
@@ -413,10 +418,10 @@ class BotManager {
 }
 
 let manager = null;
-const startBots = ({ port }) => {
+const startBots = ({ port, socketApi }) => {
   if (process.env.BOTS === '0' || manager) return manager;
-  manager = new BotManager({ port });
-  manager.start();
+  manager = new BotManager({ port, socketApi });
+  manager.start().catch((e) => console.error('Bots failed to start:', e.message));
   return manager;
 };
 
