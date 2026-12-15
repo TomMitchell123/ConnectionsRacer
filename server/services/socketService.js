@@ -113,6 +113,21 @@ module.exports = (io) => {
     words: groupWords(game.puzzle, ci),
   }));
 
+  // A player who ran out of lives in an unrated race sees the groups they missed right away. Rated races
+  // wait for the end, so nobody can lose on purpose and pass the answers to someone still racing.
+  const answersFor = (game, p) => {
+    if (game.isRated || !p || p.status !== 'out' || !hasPuzzle(game)) return [];
+    return game.puzzle.categories.map((_, ci) => ci).filter((ci) => !(p.found || []).includes(ci))
+      .map((ci) => ({
+        categoryIndex: ci,
+        level: levelOf(game.puzzle, ci),
+        categoryName: game.puzzle.categories[ci],
+        words: groupWords(game.puzzle, ci),
+        revealed: true,
+      }))
+      .sort((a, b) => a.level - b.level);
+  };
+
   const rankPlayers = (game) => {
     const lastProgress = (p) => {
       const correct = (p.submissions || []).filter((s) => s.result === 'correct');
@@ -186,6 +201,7 @@ module.exports = (io) => {
       guesses: (p.submissions || []).map((s) => s.words),
       timeTaken: typeof p.timeTaken === 'number' ? p.timeTaken : null,
       outAt: p.outAt || null,
+      revealed: answersFor(game, p),
     } : null,
     results: game.status === 'completed' && hasPuzzle(game) ? buildResults(game) : null,
   });
@@ -785,7 +801,11 @@ module.exports = (io) => {
             seq, oneAway: !!result.oneAway, lives: p.lives, message: result.oneAway ? 'One away!' : 'Not quite',
           });
           io.to(roomId).emit('player_lives', { playerId, lives: p.lives });
-          if (p.status === 'out') io.to(roomId).emit('player_out', { playerId, reason: 'lives' });
+          if (p.status === 'out') {
+            io.to(roomId).emit('player_out', { playerId, reason: 'lives' });
+            const groups = answersFor(game, p);
+            if (groups.length) socket.emit('answers_revealed', { roomId, groups });
+          }
         }
         await checkCompletion(game);
       });

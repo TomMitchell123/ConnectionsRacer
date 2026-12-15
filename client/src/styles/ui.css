@@ -83,3 +83,5 @@
 .cr-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: cr-spin .7s linear infinite; }
 @keyframes cr-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cr-spin { animation-duration: 2s; } }
+.cr-solved { position: relative; }
+.cr-revealed-tag { position: absolute; top: 8px; right: 10px; font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, .14); }

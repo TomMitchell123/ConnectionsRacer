@@ -163,11 +163,15 @@ const GamePlayUI = ({
             <div className="cr-label">{label}</div>
             <Clock startedAt={startedAt} endedAt={endedAt} />
           </div>
-          <p className="race-hint">{spectating ? 'Watching. Groups are revealed when the race ends.' : 'Select 4 words that you think belong together'}</p>
+          <p className="race-hint">{spectating
+            ? 'Watching. Groups are revealed when the race ends.'
+            : foundGroups.some((g) => g.revealed)
+              ? 'Out of lives. Here are the answers.'
+              : 'Select 4 words that you think belong together'}</p>
           <div className="race-grid">
             {foundGroups.map((g) => (
-              <div key={g.level} className="cr-solved" style={{ background: CAT[g.level] }}>
-                <b>{g.categoryName}</b>
+              <div key={g.level} className={`cr-solved${g.revealed ? ' cr-revealed' : ''}`} style={{ background: CAT[g.level] }}>
+                <b>{g.categoryName}{g.revealed && <em className="cr-revealed-tag">Missed</em>}</b>
                 <span>{g.words.join(', ')}</span>
               </div>
             ))}

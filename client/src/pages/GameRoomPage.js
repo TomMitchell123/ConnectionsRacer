@@ -107,6 +107,7 @@ const GameRoom = ({ roomId }) => {
   const [results, setResults] = useState(null);
   const [showResults, setShowResults] = useState(false);
   const [outAt, setOutAt] = useState(null);           // local ms when I ran out of lives
+  const [revealed, setRevealed] = useState([]);       // groups shown after running out (unrated races)
   const [watchers, setWatchers] = useState(0);
   const pending = useRef(new Map());
   const seqRef = useRef(0);
@@ -126,6 +127,7 @@ const GameRoom = ({ roomId }) => {
       setGuesses(data.me.guesses || []);
       setLives(data.me.lives);
       setOutAt(data.me.outAt ? new Date(data.me.outAt).getTime() - offsetRef.current : null);
+      setRevealed(data.me.revealed || []);
     }
     if (data.game.status !== 'starting') setCountdown(null);
     setResults(data.results || null);
@@ -163,10 +165,12 @@ const GameRoom = ({ roomId }) => {
         setGuesses([]);
         setLives(4);
         setOutAt(null);
+        setRevealed([]);
         setResults(null);
         setShowResults(false);
         setCurrentGame({ roomId, status: 'playing' });
       },
+      answers_revealed: (d) => { if (mine(d)) setRevealed(d.groups || []); },
       player_progress: (d) => patchPlayer(d.playerId, { foundLevels: d.foundLevels, foundCount: d.foundCount }),
       player_lives: (d) => patchPlayer(d.playerId, { lives: d.lives }),
       player_out: (d) => patchPlayer(d.playerId, { status: 'out', ...(d.reason === 'forfeit' ? { forfeited: true } : {}) }),
@@ -356,7 +360,7 @@ const GameRoom = ({ roomId }) => {
       <GamePlayUI
         label={watchers > 0 ? `Room ${roomId}, ${watchers} watching` : `Room ${roomId}`}
         words={words}
-        foundGroups={myGroups}
+        foundGroups={revealed.length ? [...myGroups, ...revealed] : myGroups}
         guesses={guesses}
         lives={me ? me.lives ?? lives : lives}
         startedAt={startedAt}
